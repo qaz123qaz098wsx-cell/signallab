@@ -1,0 +1,3232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SignalLab v5 — PAS-CRD 联用标定、信号分析、光学反演与稳定性评估工作台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans SC', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #E2E8F0;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #1D4ED8;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    canvas { display: block; touch-action: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-[1640px] mx-auto px-4 sm:px-6 min-h-14 py-2 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-blue-700 flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17h2.5l2-6 3 10 3-14 2.5 10H21" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
+              SignalLab — PAS-CRD 联用分析与反演工作台
+            </h1>
+            <span class="hidden xl:inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+              v5.0
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6 Main Tabs + Algorithm Docs Trigger -->
+      <div class="flex flex-wrap items-center gap-2">
+        <nav class="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1">
+          <button id="tabBtnCal" type="button" class="nav-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+            标气校准
+          </button>
+          <button id="tabBtnPas" type="button" class="nav-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-blue-700 shadow-sm">
+            PAS 光声谱
+          </button>
+          <button id="tabBtnCrd" type="button" class="nav-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+            CRD 腔衰荡
+          </button>
+          <button id="tabBtnInv" type="button" class="nav-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+            联用反演
+          </button>
+          <button id="tabBtnAllan" type="button" class="nav-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+            艾伦偏差
+          </button>
+          <button id="tabBtnBatch" type="button" class="nav-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+            <span>批量趋势</span>
+            <span id="batchCountPill" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-blue-700 text-white">0</span>
+          </button>
+        </nav>
+        <button id="btnOpenAlgo" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 shadow-xs transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-blue-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span>算法原理</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 0: PAS-CRD 标气串联绝对线性校准                                    -->
+  <!-- ===================================================================== -->
+  <main id="viewCal" class="hidden flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-4 lg:py-5 flex-col lg:flex-row gap-5">
+    <!-- Left Calibration Controls & Editable Table -->
+    <aside class="w-full lg:w-[400px] xl:w-[420px] shrink-0 flex flex-col gap-3.5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto thin-scroll pr-0.5">
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-blue-700"></span>PAS–CRD 串联绝对校准原理
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">
+            向串联光路通入纯吸收标气（散射 ≈ 0，故 <span class="font-mono text-slate-700">b_abs ≡ b_ext</span>），利用 CRD 测得的绝对消光系数对 PAS 光声信号进行线性回归标定：<span class="font-mono text-blue-700">b_abs = C_cal · S_PAS + b₀</span>。
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnCalPresetO3" type="button" class="py-1.5 px-2.5 rounded-lg border text-xs font-semibold transition border-blue-700 bg-blue-50 text-blue-800">
+            532 nm · 臭氧 (O₃) 标定
+          </button>
+          <button id="btnCalPresetNO2" type="button" class="py-1.5 px-2.5 rounded-lg border text-xs font-semibold transition border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+            405 nm · NO₂ 标定
+          </button>
+        </div>
+      </section>
+
+      <!-- Editable Calibration Points Table -->
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-bold text-slate-800">标气浓度梯度实测表 (可自由编辑)</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">修改数值后自动重算斜率、95% 置信带与不确定度</p>
+          </div>
+          <button id="btnCalAddRow" type="button" class="px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md border border-blue-200 transition">
+            + 新增点
+          </button>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="px-2.5 py-2">梯度</th>
+                <th class="px-2 py-2">PAS 信号 (V/a.u.)</th>
+                <th class="px-2 py-2">CRD b_ext (Mm⁻¹)</th>
+                <th class="px-2 py-2 text-center">删</th>
+              </tr>
+            </thead>
+            <tbody id="calTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="pt-1 space-y-2">
+          <button id="btnApplyCalToSys" type="button" class="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+            一键回填 C_cal 与 δ_cal 至 PAS 及联用反演 →
+          </button>
+          <p class="text-[10.5px] text-slate-400 text-center">回填后，PAS 校准系数与联用反演 PAS 相对不确定度将自动更新</p>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Calibration KPIs & Regression Plots -->
+    <section class="flex-1 min-w-0 flex flex-col gap-4">
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">校准斜率 C_cal</span>
+          <div class="flex items-baseline gap-1">
+            <span id="calKpiSlope" class="text-lg font-mono font-bold text-blue-700">--</span>
+            <span class="text-[11px] font-mono text-slate-500">Mm⁻¹/V</span>
+          </div>
+          <p id="calKpiSlopeErr" class="text-[10.5px] font-mono text-slate-500 mt-0.5">± -- (1σ SE)</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">零点截距 b₀</span>
+          <div class="flex items-baseline gap-1">
+            <span id="calKpiIntercept" class="text-lg font-mono font-bold text-slate-900">--</span>
+            <span class="text-[11px] font-mono text-slate-500">Mm⁻¹</span>
+          </div>
+          <p id="calKpiIntErr" class="text-[10.5px] font-mono text-slate-500 mt-0.5">± -- (窗片本底)</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">线性决定系数 (R²)</span>
+          <span id="calKpiR2" class="text-lg font-mono font-bold text-emerald-600">--</span>
+          <p id="calKpiRmse" class="text-[10.5px] font-mono text-slate-500 mt-0.5">RMSE -- Mm⁻¹</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">相对校准不确定度 δ_cal</span>
+          <div class="flex items-baseline gap-1">
+            <span id="calKpiRelErr" class="text-lg font-mono font-bold text-amber-600">--</span>
+            <span class="text-xs font-mono text-slate-500">%</span>
+          </div>
+          <p class="text-[10.5px] text-slate-500 mt-0.5">95% 置信水平相对斜率误差</p>
+        </div>
+      </div>
+
+      <!-- Regression Curve Canvas -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-800">PAS–CRD 标气线性回归曲线 (含 95% 置信带)</h3>
+            <span id="calEqBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">b_abs = --</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnCalExportPng" type="button" class="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition">导出 PNG</button>
+            <button id="btnCalExportCsv" type="button" class="px-2.5 py-1.5 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition">导出标定 CSV</button>
+          </div>
+        </div>
+        <div id="calMainWrap" class="relative w-full h-[340px] sm:h-[385px]">
+          <canvas id="calMainCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+
+      <!-- Calibration Residual Canvas -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-1.5">
+          <h3 class="text-xs font-bold text-slate-700">标定线性拟合残差 (CRD 实测 b_ext − 线性回归预测)</h3>
+          <span id="calDiagBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">线性响应优异</span>
+        </div>
+        <div id="calResWrap" class="relative w-full h-[145px] sm:h-[160px]">
+          <canvas id="calResCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 1: PAS 光声谱分析                                                  -->
+  <!-- ===================================================================== -->
+  <main id="viewPas" class="flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row gap-5">
+    <!-- Left Controls -->
+    <aside class="w-full lg:w-[368px] xl:w-[384px] shrink-0 flex flex-col gap-3.5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto thin-scroll pr-0.5">
+      <!-- Data Source -->
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-blue-700"></span>PAS 数据来源
+            </h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">内置光声腔扫频/光谱模拟，或上传本地两列 CSV</p>
+          </div>
+          <span id="pasPointsBadge" class="text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">300 pts</span>
+        </div>
+
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+          <button id="pasSrcSim" type="button" class="py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition">内置模拟场景</button>
+          <button id="pasSrcUpload" type="button" class="py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">上传 CSV/TXT</button>
+        </div>
+
+        <div id="pasPanelSim" class="space-y-2.5">
+          <div>
+            <label for="pasScenario" class="block text-[11px] font-semibold text-slate-600 mb-1">选择实验场景</label>
+            <select id="pasScenario" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
+              <option value="lorentz_std">1. 标准光声腔洛伦兹谐振峰 (1650 Hz)</option>
+              <option value="noisy_drift">2. 强噪声 + 弯曲基线漂移微弱信号</option>
+              <option value="gauss_abs">3. 光学吸收高斯峰 (532 nm)</option>
+              <option value="double_overlap">4. 重叠双峰混合信号 (双峰解卷积)</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">噪声强度 (Noise)</span>
+              <span id="valPasNoise" class="font-mono font-semibold">0.04</span>
+            </div>
+            <input id="sliderPasNoise" type="range" min="0" max="0.30" step="0.01" value="0.04" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">基线漂移 (Drift)</span>
+              <span id="valPasDrift" class="font-mono font-semibold">0.30</span>
+            </div>
+            <input id="sliderPasDrift" type="range" min="0" max="1.20" step="0.05" value="0.30" class="w-full" />
+          </div>
+
+          <div id="pasSepWrap" class="hidden pt-1 border-t border-slate-100">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-blue-700 font-medium">双峰间距 (Peak Separation)</span>
+              <span id="valPasSep" class="font-mono font-semibold text-blue-700">65 Hz</span>
+            </div>
+            <input id="sliderPasSep" type="range" min="25" max="150" step="5" value="65" class="w-full" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btnPasRegen" type="button" class="py-1.5 px-2 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition">重新生成噪声</button>
+            <button id="btnPasDlCsv" type="button" class="py-1.5 px-2 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition">下载示例 CSV</button>
+          </div>
+        </div>
+
+        <div id="pasPanelUpload" class="hidden space-y-2">
+          <div id="pasDropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-blue-600 hover:bg-blue-50/40 transition cursor-pointer">
+            <input id="pasFileInput" type="file" accept=".csv,.txt,.dat" class="hidden" />
+            <p class="text-xs font-medium text-slate-700">点击或拖拽两列 CSV / TXT 文件至此</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">格式：X(频率/波长), Y(光声幅值)</p>
+          </div>
+          <div id="pasUploadStatus" class="hidden text-xs px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono truncate"></div>
+        </div>
+      </section>
+
+      <!-- Step 1: Baseline -->
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2">
+        <div>
+          <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px]">STEP 1</span>基线扣除
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">拉平倾斜或弯曲的背景地板，避免窗片背景吸收干扰</p>
+        </div>
+        <select id="pasBaseline" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800">
+          <option value="none">无 (关闭基线扣除)</option>
+          <option value="linear">线性扣除 (拉平斜坡)</option>
+          <option value="modpoly2" selected>ModPoly 迭代多项式 (2阶 · 推荐)</option>
+          <option value="modpoly3">ModPoly 迭代多项式 (3阶 · 复杂弯底)</option>
+        </select>
+      </section>
+
+      <!-- Step 2: Denoising -->
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2.5">
+        <div>
+          <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono text-[10px]">STEP 2</span>滤波降噪
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">Savitzky-Golay 在压制毛刺的同时能更好保住峰高与半高宽</p>
+        </div>
+        <select id="pasFilter" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800">
+          <option value="none">无 (关闭滤波)</option>
+          <option value="moving_avg">滑动平均 (Moving Average)</option>
+          <option value="savgol" selected>Savitzky-Golay 保峰滤波 (推荐)</option>
+        </select>
+        <div id="pasWinWrap">
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-600">窗口宽度 (奇数 5–31)</span>
+            <span id="valPasWin" class="font-mono font-semibold">9 pts</span>
+          </div>
+          <input id="sliderPasWin" type="range" min="5" max="31" step="2" value="9" class="w-full" />
+        </div>
+      </section>
+
+      <!-- Step 3: Peak Model & Sync -->
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-mono text-[10px]">STEP 3</span>峰形拟合与联用同步
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">非线性最小二乘 (LM) 精确反演谐振参数，并可同步至联用反演</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="pasModeSingle" type="button" class="py-1.5 px-2 rounded-lg border text-xs font-semibold transition border-blue-700 bg-blue-50 text-blue-800">单峰拟合</button>
+          <button id="pasModeDouble" type="button" class="py-1.5 px-2 rounded-lg border text-xs font-semibold transition border-slate-200 bg-white text-slate-700 hover:bg-slate-50">双峰解卷积</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="pasModelLorentz" type="button" class="py-1.5 px-2 rounded-lg border text-xs font-medium transition border-blue-700 bg-blue-50/70 text-blue-800">洛伦兹 (Lorentzian)</button>
+          <button id="pasModelGauss" type="button" class="py-1.5 px-2 rounded-lg border text-xs font-medium transition border-slate-200 bg-white text-slate-700 hover:bg-slate-50">高斯 (Gaussian)</button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-600">PAS 校准系数 (Mm⁻¹ / 峰高)</span>
+            <input id="pasCalFactor" type="number" value="45" step="0.5" min="0.1" class="w-20 text-right font-mono text-xs bg-slate-50 border border-slate-300 rounded px-2 py-1" />
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="pasSyncTarget" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-slate-700 font-medium shrink-0">
+              <option value="l1">同步至 λ₁</option>
+              <option value="l2">同步至 λ₂</option>
+            </select>
+            <button id="btnSyncPasToInv" type="button" class="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+              同步 b_abs 至联用反演 →
+            </button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Charts & KPIs -->
+    <section class="flex-1 min-w-0 flex flex-col gap-4">
+      <!-- Single KPIs -->
+      <div id="pasKpiSingle" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">中心频率 / 波长 (f₀)</span>
+          <div class="flex items-baseline gap-1">
+            <span id="pasKpiX0" class="text-lg font-mono font-bold text-slate-900">--</span>
+            <span id="pasUnitX0" class="text-xs font-mono text-slate-500">Hz</span>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">半高宽 (FWHM)</span>
+          <div class="flex items-baseline gap-1">
+            <span id="pasKpiFwhm" class="text-lg font-mono font-bold text-slate-900">--</span>
+            <span id="pasUnitFwhm" class="text-xs font-mono text-slate-500">Hz</span>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">品质因数 (Q值)</span>
+          <span id="pasKpiQ" class="text-lg font-mono font-bold text-blue-700">--</span>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">信噪比 (SNR)</span>
+          <div class="flex items-baseline gap-1">
+            <span id="pasKpiSnr" class="text-lg font-mono font-bold text-slate-900">--</span>
+            <span class="text-xs font-mono text-slate-500">dB</span>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm col-span-2 md:col-span-1">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">拟合优度 (R²)</span>
+          <div class="flex items-baseline justify-between">
+            <span id="pasKpiR2" class="text-lg font-mono font-bold text-emerald-600">--</span>
+            <span id="pasKpiRmse" class="text-[10px] font-mono text-slate-500">RMSE --</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Double Peak KPIs -->
+      <div id="pasKpiDouble" class="hidden grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="bg-white border-l-4 border-l-emerald-500 border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <div class="flex justify-between mb-1">
+            <span class="text-xs font-bold text-emerald-700">子峰 1 (Peak 1)</span>
+            <span id="pasDP1Area" class="text-[11px] font-mono font-semibold bg-emerald-50 text-emerald-700 px-1.5 rounded">占比 --%</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-xs">
+            <div><span class="text-[10px] text-slate-400 block">中心</span><span id="pasDP1X0" class="font-mono font-bold">--</span></div>
+            <div><span class="text-[10px] text-slate-400 block">FWHM</span><span id="pasDP1Fwhm" class="font-mono font-bold">--</span></div>
+            <div><span class="text-[10px] text-slate-400 block">Q值</span><span id="pasDP1Q" class="font-mono font-bold text-emerald-700">--</span></div>
+          </div>
+        </div>
+        <div class="bg-white border-l-4 border-l-rose-500 border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <div class="flex justify-between mb-1">
+            <span class="text-xs font-bold text-rose-700">子峰 2 (Peak 2)</span>
+            <span id="pasDP2Area" class="text-[11px] font-mono font-semibold bg-rose-50 text-rose-700 px-1.5 rounded">占比 --%</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-xs">
+            <div><span class="text-[10px] text-slate-400 block">中心</span><span id="pasDP2X0" class="font-mono font-bold">--</span></div>
+            <div><span class="text-[10px] text-slate-400 block">FWHM</span><span id="pasDP2Fwhm" class="font-mono font-bold">--</span></div>
+            <div><span class="text-[10px] text-slate-400 block">Q值</span><span id="pasDP2Q" class="font-mono font-bold text-rose-700">--</span></div>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-xs font-bold text-slate-700 block mb-1">双峰分离指标</span>
+          <div class="grid grid-cols-2 gap-2">
+            <div><span class="text-[10px] text-slate-400 block">间距 Δx</span><span id="pasDDeltaX" class="text-base font-mono font-bold text-blue-700">--</span></div>
+            <div><span class="text-[10px] text-slate-400 block">分离度 Rs</span><span id="pasDRs" class="text-base font-mono font-bold">--</span></div>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-xs font-bold text-slate-700 block mb-1">全局拟合质量</span>
+          <div class="grid grid-cols-2 gap-2">
+            <div><span class="text-[10px] text-slate-400 block">SNR</span><span id="pasDSnr" class="text-base font-mono font-bold">-- dB</span></div>
+            <div><span class="text-[10px] text-slate-400 block">R²</span><span id="pasDR2" class="text-base font-mono font-bold text-emerald-600">--</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAS Main Chart -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-800">PAS 光声信号清洗与峰形拟合主视图</h3>
+            <span id="pasSourceTag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">模拟数据</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnPasExportPng" type="button" class="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition">导出 PNG</button>
+            <button id="btnPasExportCsv" type="button" class="px-2.5 py-1.5 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition">导出拟合 CSV</button>
+          </div>
+        </div>
+        <div id="pasMainWrap" class="relative w-full h-[350px] sm:h-[395px]">
+          <canvas id="pasMainCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+
+      <!-- PAS Residual Chart -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2">
+            <h3 class="text-xs font-bold text-slate-700">拟合残差分布 (滤波信号 − 拟合曲线)</h3>
+            <span id="pasResBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">残差均匀 · 拟合良好</span>
+          </div>
+          <button id="btnPasResPng" type="button" class="px-2 py-1 text-[11px] font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded transition">导出 PNG</button>
+        </div>
+        <div id="pasResWrap" class="relative w-full h-[150px] sm:h-[165px]">
+          <canvas id="pasResCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 2: CRD 腔衰荡分析                                                  -->
+  <!-- ===================================================================== -->
+  <main id="viewCrd" class="hidden flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-4 lg:py-5 flex-col lg:flex-row gap-5">
+    <!-- Left Controls -->
+    <aside class="w-full lg:w-[368px] xl:w-[384px] shrink-0 flex flex-col gap-3.5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto thin-scroll pr-0.5">
+      <!-- CRD Data Source -->
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-blue-700"></span>CRD 衰荡数据来源
+            </h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">激光关断后光强呈单指数衰减：I(t) = I₀·exp(-t/τ) + B</p>
+          </div>
+          <span id="crdPointsBadge" class="text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">300 pts</span>
+        </div>
+
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+          <button id="crdSrcSim" type="button" class="py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition">内置模拟场景</button>
+          <button id="crdSrcUpload" type="button" class="py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">上传 CRD CSV</button>
+        </div>
+
+        <div id="crdPanelSim" class="space-y-2.5">
+          <div>
+            <label for="crdScenario" class="block text-[11px] font-semibold text-slate-600 mb-1">选择 CRD 实验场景</label>
+            <select id="crdScenario" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 font-medium">
+              <option value="std_aerosol">1. 标准气溶胶消光测量 (τ₀=25μs, τ=16.8μs)</option>
+              <option value="high_conc">2. 高浓度强消光样品 (τ₀=25μs, τ=8.5μs)</option>
+              <option value="low_conc_dc">3. 低浓度微弱消光 + 本底漂移 (τ=23.2μs)</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">探测器噪声强度</span>
+              <span id="valCrdNoise" class="font-mono font-semibold">0.015</span>
+            </div>
+            <input id="sliderCrdNoise" type="range" min="0" max="0.08" step="0.005" value="0.015" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">直流本底偏置 (DC Offset B)</span>
+              <span id="valCrdBias" class="font-mono font-semibold">0.05</span>
+            </div>
+            <input id="sliderCrdBias" type="range" min="0" max="0.35" step="0.01" value="0.05" class="w-full" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btnCrdRegen" type="button" class="py-1.5 px-2 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition">重新生成噪声</button>
+            <button id="btnCrdDlCsv" type="button" class="py-1.5 px-2 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition">下载示例 CRD CSV</button>
+          </div>
+        </div>
+
+        <div id="crdPanelUpload" class="hidden space-y-2">
+          <div id="crdDropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-blue-600 hover:bg-blue-50/40 transition cursor-pointer">
+            <input id="crdFileInput" type="file" accept=".csv,.txt,.dat" class="hidden" />
+            <p class="text-xs font-medium text-slate-700">点击或拖拽 CRD CSV/TXT 文件至此</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">两列数值：time_us (μs), intensity (V/a.u.)</p>
+          </div>
+          <div id="crdUploadStatus" class="hidden text-xs px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono truncate"></div>
+        </div>
+      </section>
+
+      <!-- Cavity & Fitting Params -->
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-xs font-bold text-slate-800">光学腔参数与拟合截断</h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">用于由衰荡时间反演消光系数 b_ext 与腔镜反射率 R</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">腔长 L (m)</label>
+            <input id="crdL" type="number" value="0.50" step="0.05" min="0.05" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">有效光程比 RL=L/d</label>
+            <input id="crdRL" type="number" value="1.15" step="0.05" min="1.00" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
+
+        <div class="text-xs">
+          <label class="block text-[11px] text-slate-600 mb-1">空腔衰荡时间 τ₀ (μs)</label>
+          <input id="crdTau0" type="number" value="25.0" step="0.5" min="1.0" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          <p class="text-[10px] text-slate-400 mt-0.5">洁净零气充满光学腔时的本底衰荡时间</p>
+        </div>
+
+        <div class="pt-1 border-t border-slate-100">
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-700 font-medium">拟合起点截断 t_start</span>
+            <span id="valCrdTstart" class="font-mono font-semibold text-blue-700">2.0 μs</span>
+          </div>
+          <input id="sliderCrdTstart" type="range" min="0" max="15" step="0.5" value="2.0" class="w-full" />
+          <p class="text-[10px] text-slate-400 mt-0.5">跳过激光关断瞬态尖峰（灰色阴影区不参与拟合）</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <select id="crdSyncTarget" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-2 text-slate-700 font-medium shrink-0">
+            <option value="l1">同步至 λ₁</option>
+            <option value="l2">同步至 λ₂</option>
+          </select>
+          <button id="btnSyncCrdToInv" type="button" class="flex-1 py-2 px-3 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+            同步 b_ext 至联用反演 →
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right CRD Charts & KPIs -->
+    <section class="flex-1 min-w-0 flex flex-col gap-4">
+      <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">空腔衰荡时间 τ₀</span>
+          <div class="flex items-baseline gap-1">
+            <span id="crdKpiTau0" class="text-lg font-mono font-bold text-slate-700">--</span>
+            <span class="text-xs font-mono text-slate-500">μs</span>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">样品衰荡时间 τ</span>
+          <div class="flex items-baseline gap-1">
+            <span id="crdKpiTau" class="text-lg font-mono font-bold text-blue-700">--</span>
+            <span class="text-xs font-mono text-slate-500">μs</span>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">消光系数 b_ext</span>
+          <div class="flex items-baseline gap-1">
+            <span id="crdKpiBext" class="text-lg font-mono font-bold text-rose-600">--</span>
+            <span class="text-[11px] font-mono text-slate-500">Mm⁻¹</span>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">腔镜反射率 R</span>
+          <span id="crdKpiR" class="text-lg font-mono font-bold text-slate-900">--%</span>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm col-span-2 md:col-span-1">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">单指数拟合 R²</span>
+          <div class="flex items-baseline justify-between">
+            <span id="crdKpiR2" class="text-lg font-mono font-bold text-emerald-600">--</span>
+            <span id="crdKpiBias" class="text-[10px] font-mono text-slate-500">B=--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CRD Main Decay Chart -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-800">CRD 腔衰荡指数衰减拟合视图</h3>
+            <span id="crdSourceTag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">模拟数据</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-semibold">
+              <button id="crdAxisLinear" type="button" class="px-2.5 py-1 rounded-md bg-white text-blue-700 shadow-xs">线性 Y 轴</button>
+              <button id="crdAxisLog" type="button" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">半对数 Log Y</button>
+            </div>
+            <button id="btnCrdExportPng" type="button" class="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition">导出 PNG</button>
+          </div>
+        </div>
+        <div id="crdMainWrap" class="relative w-full h-[350px] sm:h-[395px]">
+          <canvas id="crdMainCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+
+      <!-- CRD Residual Chart -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-1.5">
+          <h3 class="text-xs font-bold text-slate-700">CRD 拟合残差 (仅展示截断起点 t ≥ t_start 区域)</h3>
+          <button id="btnCrdResPng" type="button" class="px-2 py-1 text-[11px] font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded transition">导出 PNG</button>
+        </div>
+        <div id="crdResWrap" class="relative w-full h-[150px] sm:h-[165px]">
+          <canvas id="crdResCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 3: PAS-CRD 双波长联用光学反演 (SSA / AEE / AAE / SAE)              -->
+  <!-- ===================================================================== -->
+  <main id="viewInv" class="hidden flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-4 lg:py-5 flex-col lg:flex-row gap-5">
+    <!-- Left Inversion Inputs -->
+    <aside class="w-full lg:w-[376px] xl:w-[392px] shrink-0 flex flex-col gap-3.5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto thin-scroll pr-0.5">
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-blue-700"></span>典型气溶胶光学预设
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">一键加载典型双波长光学参数，观察 AEE–AAE 相图分类</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-preset="bc" class="inv-preset py-1.5 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 rounded-lg transition">新鲜黑碳 (BC)</button>
+          <button type="button" data-preset="aged" class="inv-preset py-1.5 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 rounded-lg transition">生物质棕碳 (BrC)</button>
+          <button type="button" data-preset="sulfate" class="inv-preset py-1.5 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 rounded-lg transition">细模态硫酸盐</button>
+          <button type="button" data-preset="dust" class="inv-preset py-1.5 px-2.5 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 rounded-lg transition">矿物沙尘 (粗模态)</button>
+        </div>
+      </section>
+
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <h2 class="text-xs font-bold text-slate-800">双波长实测输入与不确定度</h2>
+
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">主波长 λ₁ (nm)</label>
+            <input id="invLambda1" type="number" value="532" step="1" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">第二波长 λ₂ (nm)</label>
+            <input id="invLambda2" type="number" value="405" step="1" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 space-y-2.5 text-xs">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-blue-700 mb-1">CRD b_ext(λ₁) (Mm⁻¹)</label>
+              <input id="invBext" type="number" value="150.0" step="1" class="w-full font-mono bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-blue-700 mb-1">CRD b_ext(λ₂) (Mm⁻¹)</label>
+              <input id="invBext2" type="number" value="245.0" step="1" class="w-full font-mono bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">CRD 消光相对不确定度 δb_ext (%)</label>
+            <input id="invBextErr" type="number" value="2.0" step="0.5" min="0" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 space-y-2.5 text-xs">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-rose-700 mb-1">PAS b_abs(λ₁) (Mm⁻¹)</label>
+              <input id="invBabs" type="number" value="52.0" step="1" class="w-full font-mono bg-rose-50/40 border border-rose-200 rounded-lg px-2.5 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-rose-700 mb-1">PAS b_abs(λ₂) (Mm⁻¹)</label>
+              <input id="invBabs2" type="number" value="102.0" step="1" class="w-full font-mono bg-rose-50/40 border border-rose-200 rounded-lg px-2.5 py-1.5" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-600 mb-1">PAS 吸收相对不确定度 δb_abs (%)</label>
+            <input id="invBabsErr" type="number" value="5.0" step="0.5" min="0" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
+
+        <div id="invWarnBox" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-medium">
+          物理异常提示：检测到吸收系数 b_abs 大于总消光系数 b_ext，请核查 PAS 标定系数或 CRD 空腔基线。
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Inversion KPIs & Visuals -->
+    <section class="flex-1 min-w-0 flex flex-col gap-4">
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">单次散射反照率 SSA</span>
+          <span id="invOutSsa" class="text-xl font-mono font-bold text-emerald-600">--</span>
+          <p id="invOutSsaErr" class="text-[10.5px] font-mono text-slate-500 mt-0.5">± --</p>
+          <p id="invOutSsa2" class="text-[10.5px] font-mono text-violet-700 mt-0.5">SSA(λ₂): --</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">消光 Ångström 指数 (AEE)</span>
+          <span id="invOutAee" class="text-xl font-mono font-bold text-blue-700">--</span>
+          <p id="invOutAeeErr" class="text-[10.5px] font-mono text-slate-500 mt-0.5">± --</p>
+          <p id="invOutAeeHint" class="text-[10.5px] text-slate-600 mt-0.5">--</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">吸收 Ångström 指数 (AAE)</span>
+          <span id="invOutAae" class="text-xl font-mono font-bold text-amber-600">--</span>
+          <p id="invOutAaeErr" class="text-[10.5px] font-mono text-slate-500 mt-0.5">± --</p>
+          <p id="invOutAaeHint" class="text-[10.5px] text-slate-600 mt-0.5">--</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">散射系数 b_sca(λ₁)</span>
+          <div class="flex items-baseline gap-1">
+            <span id="invOutBsca" class="text-xl font-mono font-bold text-slate-900">--</span>
+            <span class="text-[11px] font-mono text-slate-500">Mm⁻¹</span>
+          </div>
+          <p id="invOutBscaErr" class="text-[10.5px] font-mono text-slate-500 mt-0.5">± -- Mm⁻¹</p>
+          <p id="invOutSae" class="text-[10.5px] font-mono text-blue-700 mt-0.5">SAE: --</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs sm:text-sm font-bold text-slate-800">双波长消光分量分解 (b_ext = b_abs + b_sca)</h3>
+            <button id="btnInvBarPng" type="button" class="px-2 py-1 text-[11px] font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded transition">导出 PNG</button>
+          </div>
+          <div id="invBarWrap" class="relative w-full h-[270px] sm:h-[295px]">
+            <canvas id="invBarCanvas" class="w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs sm:text-sm font-bold text-slate-800">AEE – AAE 气溶胶光学分类相图 (含误差棒)</h3>
+            <button id="btnInvMatrixPng" type="button" class="px-2 py-1 text-[11px] font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded transition">导出 PNG</button>
+          </div>
+          <div id="invMatrixWrap" class="relative w-full h-[270px] sm:h-[295px]">
+            <canvas id="invMatrixCanvas" class="w-full h-full"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-1.5">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800">双波长单次散射反照率 (SSA) 物理区间与不确定度标尺</h3>
+          <button id="btnInvGaugePng" type="button" class="px-2 py-1 text-[11px] font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded transition">导出 PNG</button>
+        </div>
+        <div id="invGaugeWrap" class="relative w-full h-[125px] sm:h-[135px]">
+          <canvas id="invGaugeCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 4: 艾伦偏差与系统稳定性分析 (OADEV)                                -->
+  <!-- ===================================================================== -->
+  <main id="viewAllan" class="hidden flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-4 lg:py-5 flex-col lg:flex-row gap-5">
+    <!-- Left Allan Controls -->
+    <aside class="w-full lg:w-[368px] xl:w-[384px] shrink-0 flex flex-col gap-3.5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto thin-scroll pr-0.5">
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-blue-700"></span>时间序列数据来源
+            </h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">评估零气本底或空腔 τ₀ 长时间运行的最佳积分时间</p>
+          </div>
+          <span id="allanPointsBadge" class="text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">1800 pts</span>
+        </div>
+
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+          <button id="allanSrcSim" type="button" class="py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition">内置模拟场景</button>
+          <button id="allanSrcUpload" type="button" class="py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">上传时间序列 CSV</button>
+        </div>
+
+        <div id="allanPanelSim" class="space-y-2.5">
+          <div>
+            <label for="allanScenario" class="block text-[11px] font-semibold text-slate-600 mb-1">选择稳定性测试场景</label>
+            <select id="allanScenario" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800 font-medium">
+              <option value="pas_zero">1. 理想 PAS 零气本底 (b_abs, Mm⁻¹)</option>
+              <option value="crd_tau0">2. CRD 空腔 τ₀ 稳定性测试 (μs)</option>
+              <option value="heavy_drift">3. 强环境干扰与剧烈温漂场景</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1">采样间隔 τ_s (s)</label>
+              <input id="allanTs" type="number" value="1.0" step="0.1" min="0.05" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1">序列总点数 N</label>
+              <select id="allanN" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5">
+                <option value="900">900 (15 min)</option>
+                <option value="1800" selected>1800 (30 min)</option>
+                <option value="3600">3600 (60 min)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="text-xs">
+            <label class="block text-[11px] text-slate-600 mb-1">物理量名称与单位</label>
+            <input id="allanLabel" type="text" value="b_abs (Mm⁻¹)" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">白噪声幅值 (White Noise)</span>
+              <span id="valAllanWhite" class="font-mono font-semibold">0.80</span>
+            </div>
+            <input id="sliderAllanWhite" type="range" min="0.02" max="2.50" step="0.02" value="0.80" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">随机游走 (Random Walk)</span>
+              <span id="valAllanRw" class="font-mono font-semibold">0.015</span>
+            </div>
+            <input id="sliderAllanRw" type="range" min="0" max="0.12" step="0.002" value="0.015" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-600">线性温漂速率 (×10⁻³ / s)</span>
+              <span id="valAllanDrift" class="font-mono font-semibold">0.35</span>
+            </div>
+            <input id="sliderAllanDrift" type="range" min="0" max="3.00" step="0.05" value="0.35" class="w-full" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btnAllanRegen" type="button" class="py-1.5 px-2 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition">重新生成噪声</button>
+            <button id="btnAllanDlSimCsv" type="button" class="py-1.5 px-2 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition">下载时间序列 CSV</button>
+          </div>
+        </div>
+
+        <div id="allanPanelUpload" class="hidden space-y-2">
+          <div id="allanDropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-blue-600 hover:bg-blue-50/40 transition cursor-pointer">
+            <input id="allanFileInput" type="file" accept=".csv,.txt,.dat" class="hidden" />
+            <p class="text-xs font-medium text-slate-700">点击或拖拽单列/两列时间序列 CSV 至此</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">支持：[value] 或 [time_s, value]</p>
+          </div>
+          <div id="allanUploadStatus" class="hidden text-xs px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono truncate"></div>
+        </div>
+      </section>
+
+      <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2.5">
+        <div>
+          <h2 class="text-xs font-bold text-slate-800">最低探测限 (MDL) 判定标准</h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">在仪器论文中常报告 1σ 或 3σ 探测灵敏度</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="allanMdl1" type="button" class="py-1.5 px-2 rounded-lg border text-xs font-semibold transition border-blue-700 bg-blue-50 text-blue-800">1σ MDL</button>
+          <button id="allanMdl3" type="button" class="py-1.5 px-2 rounded-lg border text-xs font-semibold transition border-slate-200 bg-white text-slate-700 hover:bg-slate-50">3σ MDL (严格)</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Charts & KPIs -->
+    <section class="flex-1 min-w-0 flex flex-col gap-4">
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">1s 原始精度 σ(τ_s)</span>
+          <div class="flex items-baseline gap-1">
+            <span id="allanKpiSigma1" class="text-lg font-mono font-bold text-slate-900">--</span>
+            <span id="allanUnit1" class="text-[11px] font-mono text-slate-500">Mm⁻¹</span>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">最佳积分时间 τ_opt</span>
+          <div class="flex items-baseline gap-1">
+            <span id="allanKpiTauOpt" class="text-lg font-mono font-bold text-blue-700">--</span>
+            <span class="text-xs font-mono text-slate-500">s</span>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span id="allanMdlTitle" class="text-[11px] font-medium text-slate-500 block mb-1">最低探测限 (1σ MDL)</span>
+          <div class="flex items-baseline gap-1">
+            <span id="allanKpiMdl" class="text-lg font-mono font-bold text-emerald-600">--</span>
+            <span id="allanUnit2" class="text-[11px] font-mono text-slate-500">Mm⁻¹</span>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+          <span class="text-[11px] font-medium text-slate-500 block mb-1">噪声主导区工程诊断</span>
+          <p id="allanKpiDiag" class="text-xs font-semibold text-slate-800 leading-snug">--</p>
+        </div>
+      </div>
+
+      <!-- Upper Main Log-Log OADEV Chart -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-slate-800">重叠艾伦偏差双对数图 (Overlapping Allan Deviation, Log-Log)</h3>
+            <span id="allanSourceTag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">模拟数据</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnAllanExportPng" type="button" class="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition">导出 PNG</button>
+            <button id="btnAllanExportCsv" type="button" class="px-2.5 py-1.5 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition">导出 ADEV CSV</button>
+          </div>
+        </div>
+        <div id="allanMainWrap" class="relative w-full h-[340px] sm:h-[385px]">
+          <canvas id="allanMainCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+
+      <!-- Lower Time Series Plot -->
+      <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2">
+            <h3 class="text-xs font-bold text-slate-700">原始零气 / 空腔时间序列与滑动平均对比</h3>
+            <span id="allanMaBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">滑动平均窗口: -- s</span>
+          </div>
+          <button id="btnAllanTsPng" type="button" class="px-2 py-1 text-[11px] font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded transition">导出 PNG</button>
+        </div>
+        <div id="allanTsWrap" class="relative w-full h-[155px] sm:h-[175px]">
+          <canvas id="allanTsCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 5: 批量 CSV 趋势分析 (支持 PAS & CRD 双模式)                       -->
+  <!-- ===================================================================== -->
+  <main id="viewBatch" class="hidden flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-4 lg:py-5 flex-col gap-5">
+    <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
+          <button id="batchModePas" type="button" class="px-3.5 py-1.5 rounded-lg bg-white text-blue-700 shadow-xs transition">PAS 批量模式 (温漂/频移)</button>
+          <button id="batchModeCrd" type="button" class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">CRD 批量模式 (浓度梯度/消光)</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnBatchDemo" type="button" class="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-sm transition">
+            一键生成 5 组 PAS 温漂模拟数据
+          </button>
+          <button id="btnBatchExportCsv" type="button" class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition">
+            导出结果 CSV
+          </button>
+          <button id="btnBatchClear" type="button" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition">
+            清空列表
+          </button>
+        </div>
+      </div>
+
+      <div id="batchDropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-blue-600 hover:bg-blue-50/40 transition cursor-pointer">
+        <input id="batchFileInput" type="file" accept=".csv,.txt,.dat" multiple class="hidden" />
+        <p class="text-xs sm:text-sm font-semibold text-slate-800">拖拽多个 CSV / TXT 文件至此，或点击批量选择</p>
+        <p id="batchDropHint" class="text-[11px] text-slate-500 mt-0.5">当前模式：PAS 光声谱批量处理（自动基线扣除 + Savitzky-Golay 滤波 + 洛伦兹拟合）</p>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-bold text-slate-800">多样本曲线叠加对比图</h3>
+          <button id="btnBatchOverlayPng" type="button" class="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition">导出 PNG</button>
+        </div>
+        <div id="batchOverlayWrap" class="relative w-full h-[300px] sm:h-[325px]">
+          <canvas id="batchOverlayCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm font-bold text-slate-800">批量参数演变趋势图</h3>
+          <div class="flex items-center gap-2">
+            <select id="batchTrendMetric" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 font-medium"></select>
+            <button id="btnBatchTrendPng" type="button" class="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition">导出 PNG</button>
+          </div>
+        </div>
+        <div id="batchTrendWrap" class="relative w-full h-[300px] sm:h-[325px]">
+          <canvas id="batchTrendCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-800">批量拟合结果汇总表</h3>
+        <span id="batchTableCount" class="text-xs font-mono text-slate-500">共 0 个样本</span>
+      </div>
+      <div class="overflow-x-auto thin-scroll">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead id="batchTableHead" class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200"></thead>
+          <tbody id="batchTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-16 opacity-0 pointer-events-none transition-all duration-300 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMsg">操作成功</span>
+  </div>
+
+  <!-- Algorithm & Physics Model Documentation Modal -->
+  <div id="algoModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-3xl w-full max-h-[86vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">物理模型与核心数值算法说明</h2>
+          <p class="text-xs text-slate-500 mt-0.5">SignalLab v5.0 纯前端原生数值实现（无黑盒依赖，全链路可追溯）</p>
+        </div>
+        <button id="btnCloseAlgo" type="button" class="w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 flex items-center justify-center transition text-lg font-bold">×</button>
+      </div>
+      <div class="p-5 overflow-y-auto thin-scroll space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <h3 class="font-bold text-blue-800 mb-1">1. PAS–CRD 串联标气绝对校准</h3>
+          <p class="text-xs text-slate-600">利用纯吸收气体（如 532 nm 下的 O₃、405 nm 下的 NO₂，散射系数 b_sca ≈ 0）使 b_abs ≡ b_ext，对 PAS 信号与 CRD 消光系数执行最小二乘线性回归：</p>
+          <p class="font-mono text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 mt-2 text-slate-800">
+            b_abs = C_cal · S_PAS + b₀  |  SE(C_cal) = s_res / √[Σ(xᵢ - x̄)²]
+          </p>
+          <p class="text-xs text-slate-500 mt-1.5">同步输出斜率标准误、95% t-分布置信带及相对校准不确定度 δ_cal，直接传递至吸收反演。</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <h3 class="font-bold text-blue-800 mb-1">2. PAS 信号预处理与双峰非线性解卷积</h3>
+          <ul class="list-disc pl-4 space-y-1 text-xs text-slate-600">
+            <li><strong>ModPoly 迭代多项式基线扣除</strong>：迭代裁剪高于当前多项式拟合值的峰区数据点，贴合真实弯曲背景地板。</li>
+            <li><strong>Savitzky-Golay 二次卷积滤波</strong>：局部二次多项式最小二乘拟合，相比滑动平均能有效保留谐振峰高与 FWHM。</li>
+            <li><strong>Levenberg-Marquardt (LM) 非线性最小二乘</strong>：数值雅可比矩阵 + 自适应阻尼因子 λ，支持单峰与双峰重叠（Lorentzian / Gaussian）解卷积与分离度 Rs = 1.18·Δx / (w₁ + w₂) 计算。</li>
+          </ul>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <h3 class="font-bold text-blue-800 mb-1">3. CRD 腔衰荡指数拟合与消光反演</h3>
+          <p class="text-xs text-slate-600">截断激光关断瞬态尖峰（t &lt; t_start），以对数线性回归作为初值，再由 LM 算法拟合三参数单指数衰减模型：</p>
+          <p class="font-mono text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 mt-2 text-slate-800">
+            I(t) = I₀·exp(-t/τ) + B  |  b_ext = (R_L / c)·(1/τ - 1/τ₀)  |  R = 1 - L/(c·τ₀)
+          </p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <h3 class="font-bold text-blue-800 mb-1">4. 双波长气溶胶光学反演与一阶误差传递</h3>
+          <p class="font-mono text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 mt-1.5 text-slate-800 space-y-1">
+            <span class="block">SSA(λ) = (b_ext - b_abs) / b_ext  |  δSSA = (1 - SSA)·√[(δb_abs/b_abs)² + (δb_ext/b_ext)²]</span>
+            <span class="block">AEE = -ln[b_ext(λ₁)/b_ext(λ₂)] / ln(λ₁/λ₂)  |  AAE = -ln[b_abs(λ₁)/b_abs(λ₂)] / ln(λ₁/λ₂)</span>
+          </p>
+          <p class="text-xs text-slate-500 mt-1.5">结合 AEE（粒径模态敏感）与 AAE（化学吸收成分敏感）构建气溶胶光学分类相图，区分黑碳、棕碳、硫酸盐与矿物沙尘。</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+          <h3 class="font-bold text-blue-800 mb-1">5. 重叠艾伦偏差 (OADEV) 与稳定性诊断</h3>
+          <p class="text-xs text-slate-600">采用前缀和 O(N) 加速计算重叠簇平均，提升长积分时间段的统计自由度，并自动定位最佳积分时间 τ_opt 与 1σ / 3σ 最低探测限 (MDL)：</p>
+          <p class="font-mono text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 mt-2 text-slate-800">
+            σ_A(mτ_s) = √[ 1 / (2(N - 2m + 1)) · Σ(ȳ_{j+m} - ȳ_j)² ]
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Constants, PRNG & Math Utilities
+    // =========================================================================
+    const C_LIGHT = 2.99792458e8; // m/s
+    const LN2_4 = 4 * Math.LN2;
+    const COLORS = ['#1D4ED8', '#059669', '#D97706', '#E11D48', '#7C3AED', '#0284C7', '#0D9488'];
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a += 0x6D2B79F5;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function randn(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function solveLinear(A, b) {
+      const n = b.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let col = 0; col < n; col++) {
+        let maxRow = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
+        }
+        [M[col], M[maxRow]] = [M[maxRow], M[col]];
+        if (Math.abs(M[col][col]) < 1e-14) return null;
+        for (let r = col + 1; r < n; r++) {
+          const f = M[r][col] / M[col][col];
+          for (let c = col; c <= n; c++) M[r][c] -= f * M[col][c];
+        }
+      }
+      const x = new Array(n).fill(0);
+      for (let i = n - 1; i >= 0; i--) {
+        let s = M[i][n];
+        for (let j = i + 1; j < n; j++) s -= M[i][j] * x[j];
+        x[i] = s / M[i][i];
+      }
+      return x;
+    }
+
+    function fitPolynomial(u, y, degree) {
+      const m = degree + 1;
+      const A = Array.from({ length: m }, () => new Array(m).fill(0));
+      const b = new Array(m).fill(0);
+      for (let i = 0; i < u.length; i++) {
+        const pw = [1];
+        for (let p = 1; p <= 2 * degree; p++) pw.push(pw[p - 1] * u[i]);
+        for (let r = 0; r < m; r++) {
+          b[r] += y[i] * pw[r];
+          for (let c = 0; c < m; c++) A[r][c] += pw[r + c];
+        }
+      }
+      const coeffs = solveLinear(A, b);
+      if (!coeffs) return y.slice();
+      return u.map(ui => {
+        let val = 0, p = 1;
+        for (let k = 0; k < m; k++) { val += coeffs[k] * p; p *= ui; }
+        return val;
+      });
+    }
+
+    function computeBaseline(x, y, method) {
+      const n = x.length;
+      if (method === 'none' || n < 6) return new Array(n).fill(0);
+      if (method === 'linear') {
+        const k = Math.max(2, Math.floor(n * 0.05));
+        let xL = 0, yL = 0, xR = 0, yR = 0;
+        for (let i = 0; i < k; i++) {
+          xL += x[i]; yL += y[i]; xR += x[n - 1 - i]; yR += y[n - 1 - i];
+        }
+        xL /= k; yL /= k; xR /= k; yR /= k;
+        const slope = xR !== xL ? (yR - yL) / (xR - xL) : 0;
+        return x.map(xi => yL + slope * (xi - xL));
+      }
+      const deg = method === 'modpoly3' ? 3 : 2;
+      const xMin = x[0], span = (x[n - 1] - x[0]) || 1;
+      const u = x.map(xi => (xi - xMin) / span);
+      let yWork = y.slice(), fit = fitPolynomial(u, yWork, deg);
+      for (let it = 0; it < 28; it++) {
+        let ch = false;
+        for (let i = 0; i < n; i++) { if (yWork[i] > fit[i]) { yWork[i] = fit[i]; ch = true; } }
+        fit = fitPolynomial(u, yWork, deg);
+        if (!ch) break;
+      }
+      return fit;
+    }
+
+    function applyFilter(y, method, winSize) {
+      const n = y.length;
+      if (method === 'none' || n < winSize) return y.slice();
+      const m = Math.floor(winSize / 2), out = new Array(n);
+      if (method === 'moving_avg') {
+        for (let i = 0; i < n; i++) {
+          let s = 0, c = 0;
+          for (let k = -m; k <= m; k++) {
+            const idx = i + k;
+            if (idx >= 0 && idx < n) { s += y[idx]; c++; }
+          }
+          out[i] = s / c;
+        }
+        return out;
+      }
+      const denom = ((2 * m + 3) * (2 * m + 1) * (2 * m - 1)) / 3;
+      const w = [];
+      for (let k = -m; k <= m; k++) w.push((3 * m * m + 3 * m - 1 - 5 * k * k) / denom);
+      for (let i = 0; i < n; i++) {
+        let acc = 0;
+        for (let k = -m; k <= m; k++) {
+          let idx = i + k;
+          if (idx < 0) idx = -idx;
+          if (idx >= n) idx = 2 * n - 2 - idx;
+          acc += y[Math.max(0, Math.min(n - 1, idx))] * w[k + m];
+        }
+        out[i] = acc;
+      }
+      return out;
+    }
+
+    // Generic Levenberg-Marquardt Nonlinear Least Squares
+    function runGenericLM(x, y, pInit, evalFn, clampFn, maxIter = 75) {
+      const n = x.length, k = pInit.length;
+      let p = clampFn(pInit.slice()), lambda = 1e-3;
+      const calcSSR = (params) => {
+        let s = 0;
+        for (let i = 0; i < n; i++) { const r = y[i] - evalFn(x[i], params); s += r * r; }
+        return s;
+      };
+      let ssr = calcSSR(p);
+
+      for (let iter = 0; iter < maxIter; iter++) {
+        const JTJ = Array.from({ length: k }, () => new Array(k).fill(0));
+        const JTr = new Array(k).fill(0);
+        const eps = p.map(v => Math.max(1e-5, Math.abs(v) * 1e-4));
+
+        for (let i = 0; i < n; i++) {
+          const xi = x[i], f0 = evalFn(xi, p), r = y[i] - f0;
+          const jRow = new Array(k);
+          for (let j = 0; j < k; j++) {
+            const orig = p[j]; p[j] = orig + eps[j];
+            jRow[j] = (evalFn(xi, p) - f0) / eps[j];
+            p[j] = orig;
+          }
+          for (let a = 0; a < k; a++) {
+            JTr[a] += jRow[a] * r;
+            for (let b = 0; b < k; b++) JTJ[a][b] += jRow[a] * jRow[b];
+          }
+        }
+        const Amat = JTJ.map((row, a) => row.map((v, b) => a === b ? v + lambda * Math.max(v, 1e-6) : v));
+        const dp = solveLinear(Amat, JTr);
+        if (!dp) { lambda *= 10; continue; }
+        const pNew = clampFn(p.map((v, j) => v + dp[j]));
+        const newSSR = calcSSR(pNew);
+        if (newSSR < ssr) {
+          const rel = Math.abs(ssr - newSSR) / (ssr + 1e-12);
+          p = pNew; ssr = newSSR; lambda = Math.max(1e-7, lambda * 0.35);
+          if (rel < 1e-8) break;
+        } else {
+          lambda = Math.min(1e7, lambda * 5);
+        }
+      }
+      return p;
+    }
+
+    // =========================================================================
+    // 2. PAS & CRD Physics Engines
+    // =========================================================================
+    function evalPeak(x, A, x0, fwhm, model) {
+      const dx = x - x0;
+      if (model === 'lorentz') {
+        const g = fwhm / 2;
+        return (A * g * g) / (dx * dx + g * g);
+      }
+      const u = dx / fwhm;
+      return A * Math.exp(-LN2_4 * u * u);
+    }
+
+    function runPasPipeline(x, yRaw, opts) {
+      const baseline = computeBaseline(x, yRaw, opts.baseline);
+      const yDetrend = yRaw.map((v, i) => v - baseline[i]);
+      const yProc = applyFilter(yDetrend, opts.filter, opts.windowSize);
+      const n = x.length, xMin = x[0], xMax = x[n - 1], span = (xMax - xMin) || 1;
+
+      // Estimate single peak guess
+      const edge = Math.max(2, Math.floor(n * 0.08));
+      let y0Init = 0;
+      for (let i = 0; i < edge; i++) y0Init += yProc[i] + yProc[n - 1 - i];
+      y0Init /= (2 * edge);
+      let maxIdx = 0, maxVal = -Infinity;
+      for (let i = 0; i < n; i++) if (yProc[i] > maxVal) { maxVal = yProc[i]; maxIdx = i; }
+      const AInit = Math.max(1e-3, maxVal - y0Init), x0Init = x[maxIdx];
+      const half = y0Init + AInit * 0.5;
+      let xL = xMin, xR = xMax;
+      for (let i = maxIdx; i >= 0; i--) if (yProc[i] <= half) { xL = x[i]; break; }
+      for (let i = maxIdx; i < n; i++) if (yProc[i] <= half) { xR = x[i]; break; }
+      let wInit = Math.abs(xR - xL);
+      if (wInit < span * 0.015 || wInit > span * 0.65) wInit = span * 0.1;
+
+      let params, yFit, yPeak1 = null, yPeak2 = null;
+      const evalSingle = (xv, p) => p[0] + evalPeak(xv, p[1], p[2], p[3], opts.model);
+      const clampSingle = (p) => [p[0], Math.max(1e-4, p[1]), Math.max(xMin, Math.min(xMax, p[2])), Math.max(span * 0.005, Math.min(span * 0.9, Math.abs(p[3])))];
+
+      if (opts.peakMode === 'single') {
+        params = runGenericLM(x, yProc, [y0Init, AInit, x0Init, wInit], evalSingle, clampSingle, 65);
+        yFit = x.map(xi => evalSingle(xi, params));
+      } else {
+        const rough = runGenericLM(x, yProc, [y0Init, AInit, x0Init, wInit], evalSingle, clampSingle, 25);
+        const res1 = yProc.map((yi, i) => yi - evalSingle(x[i], rough));
+        let mIdx = 0, mVal = -Infinity;
+        for (let i = 2; i < n - 2; i++) if (res1[i] > mVal) { mVal = res1[i]; mIdx = i; }
+        let x2Init = x[mIdx];
+        if (Math.abs(x2Init - rough[2]) < span * 0.025) x2Init = rough[2] + rough[3] * 0.7;
+        const pInit2 = [rough[0], rough[1] * 0.85, rough[2], rough[3] * 0.85, Math.max(rough[1] * 0.3, mVal), x2Init, rough[3] * 0.9];
+        const evalDouble = (xv, p) => p[0] + evalPeak(xv, p[1], p[2], p[3], opts.model) + evalPeak(xv, p[4], p[5], p[6], opts.model);
+        const clampDouble = (p) => [
+          p[0], Math.max(1e-4, p[1]), Math.max(xMin, Math.min(xMax, p[2])), Math.max(span * 0.005, Math.min(span * 0.7, Math.abs(p[3]))),
+          Math.max(1e-4, p[4]), Math.max(xMin, Math.min(xMax, p[5])), Math.max(span * 0.005, Math.min(span * 0.7, Math.abs(p[6])))
+        ];
+        params = runGenericLM(x, yProc, pInit2, evalDouble, clampDouble, 80);
+        if (params[2] > params[5]) params = [params[0], params[4], params[5], params[6], params[1], params[2], params[3]];
+        yPeak1 = x.map(xi => params[0] + evalPeak(xi, params[1], params[2], params[3], opts.model));
+        yPeak2 = x.map(xi => params[0] + evalPeak(xi, params[4], params[5], params[6], opts.model));
+        yFit = x.map(xi => evalDouble(xi, params));
+      }
+
+      const residuals = yProc.map((yi, i) => yi - yFit[i]);
+      const meanY = yProc.reduce((s, v) => s + v, 0) / n;
+      let sst = 0, sse = 0;
+      for (let i = 0; i < n; i++) { sst += (yProc[i] - meanY) ** 2; sse += residuals[i] ** 2; }
+      const r2 = sst > 1e-12 ? Math.max(0, 1 - sse / sst) : 0;
+      const rmse = Math.sqrt(sse / n);
+      const resMean = residuals.reduce((s, v) => s + v, 0) / n;
+      const resStd = Math.sqrt(residuals.reduce((s, v) => s + (v - resMean) ** 2, 0) / Math.max(1, n - 1));
+
+      let metrics;
+      if (opts.peakMode === 'single') {
+        const [y0, A, x0, fwhm] = params;
+        metrics = { peakMode: 'single', y0, A, x0, fwhm, q: Math.abs(x0) / fwhm, snr: resStd > 1e-9 ? 20 * Math.log10(Math.abs(A) / resStd) : 99.9, r2, rmse, resStd };
+      } else {
+        const [y0, A1, x1, w1, A2, x2, w2] = params;
+        const fArea = opts.model === 'lorentz' ? Math.PI / 2 : 1.064467;
+        const a1 = fArea * A1 * w1, a2 = fArea * A2 * w2, tot = a1 + a2 + 1e-12;
+        const deltaX = Math.abs(x2 - x1), rs = (1.18 * deltaX) / (w1 + w2);
+        metrics = {
+          peakMode: 'double', y0,
+          p1: { A: A1, x0: x1, fwhm: w1, q: Math.abs(x1) / w1, areaPct: (a1 / tot) * 100 },
+          p2: { A: A2, x0: x2, fwhm: w2, q: Math.abs(x2) / w2, areaPct: (a2 / tot) * 100 },
+          A: Math.max(A1, A2), x0: A1 >= A2 ? x1 : x2, fwhm: A1 >= A2 ? w1 : w2, q: A1 >= A2 ? Math.abs(x1) / w1 : Math.abs(x2) / w2,
+          deltaX, rs, snr: resStd > 1e-9 ? 20 * Math.log10(Math.max(A1, A2) / resStd) : 99.9, r2, rmse, resStd
+        };
+      }
+      return { baseline, yProc, yFit, yPeak1, yPeak2, residuals, metrics };
+    }
+
+    function runCrdPipeline(t, yRaw, opts) {
+      // Filter points t >= tStart
+      const fitIdx = [];
+      for (let i = 0; i < t.length; i++) if (t[i] >= opts.tStart) fitIdx.push(i);
+      const tFit = fitIdx.map(i => t[i]);
+      const yFitData = fitIdx.map(i => yRaw[i]);
+      const m = tFit.length;
+      if (m < 5) return null;
+
+      // Estimate B from tail 10%
+      const tailN = Math.max(3, Math.floor(m * 0.1));
+      let bInit = 0;
+      for (let i = m - tailN; i < m; i++) bInit += yFitData[i];
+      bInit /= tailN;
+
+      // Log-linear regression for initial I0, tau
+      let sT = 0, sL = 0, sTT = 0, sTL = 0, cnt = 0;
+      for (let i = 0; i < m; i++) {
+        const diff = yFitData[i] - bInit;
+        if (diff > 0.02) {
+          const lnY = Math.log(diff);
+          sT += tFit[i]; sL += lnY; sTT += tFit[i] * tFit[i]; sTL += tFit[i] * lnY; cnt++;
+        }
+      }
+      let tauInit = 15.0, i0Init = Math.max(0.1, yFitData[0] - bInit);
+      if (cnt >= 3) {
+        const slope = (cnt * sTL - sT * sL) / (cnt * sTT - sT * sT + 1e-12);
+        const intercept = (sL - slope * sT) / cnt;
+        if (slope < -1e-4) tauInit = Math.max(0.5, Math.min(200, -1 / slope));
+        i0Init = Math.max(0.05, Math.exp(intercept));
+      }
+
+      const evalExp = (tv, p) => p[0] * Math.exp(-tv / p[1]) + p[2];
+      const clampExp = (p) => [Math.max(1e-4, p[0]), Math.max(0.2, Math.min(500, p[1])), Math.max(-1, Math.min(5, p[2]))];
+      const params = runGenericLM(tFit, yFitData, [i0Init, tauInit, bInit], evalExp, clampExp, 70);
+      const [I0, tau, B] = params;
+
+      const yFitFull = t.map(tv => evalExp(tv, params));
+      const yEmptyRef = t.map(tv => I0 * Math.exp(-tv / opts.tau0) + B);
+      const residuals = yFitData.map((yv, i) => yv - evalExp(tFit[i], params));
+
+      const meanY = yFitData.reduce((s, v) => s + v, 0) / m;
+      let sst = 0, sse = 0;
+      for (let i = 0; i < m; i++) { sst += (yFitData[i] - meanY) ** 2; sse += residuals[i] ** 2; }
+      const r2 = sst > 1e-12 ? Math.max(0, 1 - sse / sst) : 0;
+      const rmse = Math.sqrt(sse / m);
+
+      // Exact Physical Inversion:
+      // b_ext [m^-1] = (RL / c) * (1/tau_s - 1/tau0_s)
+      // b_ext [Mm^-1] = b_ext [m^-1] * 1e6
+      const tau_s = tau * 1e-6;
+      const tau0_s = opts.tau0 * 1e-6;
+      const b_ext_m = (opts.RL / C_LIGHT) * (1 / tau_s - 1 / tau0_s);
+      const b_ext = b_ext_m * 1e6; // Mm^-1
+      const R_mirror = (1 - opts.L / (C_LIGHT * tau0_s)) * 100; // %
+
+      return {
+        tFit, residuals, yFitFull, yEmptyRef,
+        metrics: { I0, tau, B, tau0: opts.tau0, b_ext, R_mirror, r2, rmse }
+      };
+    }
+
+    // =========================================================================
+    // 3. HiDPI Canvas Drawing Helpers
+    // =========================================================================
+    function setupCanvas(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(200, Math.floor(rect.width));
+      const h = Math.max(120, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function niceTicks(min, max, count = 5) {
+      if (!Number.isFinite(min) || !Number.isFinite(max) || min === max) return [min - 1, min, min + 1];
+      const range = max - min, rough = range / Math.max(1, count);
+      const p10 = Math.pow(10, Math.floor(Math.log10(rough))), norm = rough / p10;
+      const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * p10;
+      const start = Math.ceil(min / step) * step, ticks = [];
+      for (let v = start; v <= max + step * 1e-6; v += step) ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+      return ticks;
+    }
+
+    function fmtTick(v) {
+      if (Math.abs(v) >= 1000) return v.toFixed(0);
+      if (Math.abs(v) >= 10) return Number(v.toFixed(1)).toString();
+      return Number(v.toFixed(3)).toString();
+    }
+
+    function drawTooltip(ctx, w, h, px, py, title, rows) {
+      ctx.save();
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      let maxW = ctx.measureText(title).width;
+      ctx.font = '500 11px "JetBrains Mono", monospace';
+      rows.forEach(r => { maxW = Math.max(maxW, ctx.measureText(`${r.label}: ${r.val}`).width + 14); });
+      const bw = maxW + 20, bh = 24 + rows.length * 17;
+      let bx = px + 14, by = py - bh / 2;
+      if (bx + bw > w - 10) bx = px - bw - 14;
+      if (by < 10) by = 10;
+      if (by + bh > h - 10) by = h - bh - 10;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 8); ctx.fill();
+      ctx.fillStyle = '#E2E8F0'; ctx.font = '600 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(title, bx + 10, by + 7);
+      ctx.font = '500 11px "JetBrains Mono", monospace';
+      rows.forEach((r, idx) => {
+        const ry = by + 25 + idx * 17;
+        ctx.fillStyle = r.color; ctx.beginPath(); ctx.arc(bx + 14, ry + 5, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#F8FAFC'; ctx.fillText(`${r.label}: ${r.val}`, bx + 23, ry);
+      });
+      ctx.restore();
+    }
+
+    function exportCanvasPng(canvasId, filename) {
+      const c = document.getElementById(canvasId);
+      const a = document.createElement('a');
+      a.download = filename;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      showToast(`已导出高清图表 ${filename}`);
+    }
+
+    function downloadText(filename, content) {
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function parseCsvTwoCol(text) {
+      const lines = text.trim().split(/\r?\n/), xs = [], ys = [];
+      let xLabel = 'X';
+      for (let i = 0; i < lines.length; i++) {
+        const parts = lines[i].trim().split(/[,\t;\s]+/).filter(Boolean);
+        if (parts.length < 2) continue;
+        const xv = parseFloat(parts[0]), yv = parseFloat(parts[1]);
+        if (Number.isFinite(xv) && Number.isFinite(yv)) { xs.push(xv); ys.push(yv); }
+        else if (i === 0 && parts[0]) xLabel = parts[0];
+      }
+      if (xs.length < 8) return null;
+      const pairs = xs.map((x, i) => ({ x, y: ys[i] })).sort((a, b) => a.x - b.x);
+      return { x: pairs.map(p => p.x), yRaw: pairs.map(p => p.y), xLabel };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      el.classList.remove('translate-y-16', 'opacity-0');
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => el.classList.add('translate-y-16', 'opacity-0'), 2600);
+    }
+
+    // =========================================================================
+    // 4. Global Application State
+    // =========================================================================
+    const PAS_SCENARIOS = {
+      lorentz_std: { name: '标准光声腔洛伦兹谐振峰', xLabel: '频率 (Hz)', unit: 'Hz', xMin: 1450, xMax: 1850, n: 300, peakMode: 'single', model: 'lorentz', p1: { A: 1.2, x0: 1650, fwhm: 45 }, noise: 0.04, drift: 0.30, dType: 'linear' },
+      noisy_drift: { name: '强噪声 + 弯曲基线漂移微弱信号', xLabel: '频率 (Hz)', unit: 'Hz', xMin: 1450, xMax: 1850, n: 300, peakMode: 'single', model: 'lorentz', p1: { A: 0.85, x0: 1650, fwhm: 48 }, noise: 0.12, drift: 0.85, dType: 'curved' },
+      gauss_abs: { name: '光学吸收高斯峰', xLabel: '波长 (nm)', unit: 'nm', xMin: 490, xMax: 575, n: 260, peakMode: 'single', model: 'gauss', p1: { A: 1.1, x0: 532.0, fwhm: 16.0 }, noise: 0.035, drift: 0.25, dType: 'linear' },
+      double_overlap: { name: '重叠双峰混合信号', xLabel: '频率 (Hz)', unit: 'Hz', xMin: 1450, xMax: 1850, n: 320, peakMode: 'double', model: 'lorentz', p1: { A: 1.05, x0: 1618, fwhm: 42 }, p2: { A: 0.78, x0: 1682, fwhm: 46 }, noise: 0.035, drift: 0.40, dType: 'curved', sep: 65 }
+    };
+
+    const CRD_SCENARIOS = {
+      std_aerosol: { name: '标准气溶胶消光测量', tau0: 25.0, tau: 16.8, L: 0.50, RL: 1.15, noise: 0.015, bias: 0.05 },
+      high_conc: { name: '高浓度强消光样品', tau0: 25.0, tau: 8.5, L: 0.50, RL: 1.15, noise: 0.025, bias: 0.05 },
+      low_conc_dc: { name: '低浓度微弱消光 + 本底漂移', tau0: 25.0, tau: 23.2, L: 0.50, RL: 1.15, noise: 0.012, bias: 0.22 }
+    };
+
+    const ALLAN_SCENARIOS = {
+      pas_zero: { name: '理想 PAS 零气本底', label: 'b_abs (Mm⁻¹)', ts: 1.0, n: 1800, white: 0.80, rw: 0.015, drift: 0.35, base: 0.0 },
+      crd_tau0: { name: 'CRD 空腔 τ₀ 稳定性测试', label: 'τ₀ (μs)', ts: 1.0, n: 1800, white: 0.05, rw: 0.003, drift: 0.08, base: 25.0 },
+      heavy_drift: { name: '强环境干扰与剧烈漂移场景', label: 'b_abs (Mm⁻¹)', ts: 1.0, n: 1800, white: 1.40, rw: 0.065, drift: 1.60, base: 0.0 }
+    };
+
+    const CAL_PRESETS = {
+      o3_532: {
+        name: '532 nm · 臭氧 (O₃) 标定',
+        points: [
+          { label: '零气', s: 0.018, b: 0.4 },
+          { label: '梯度 1', s: 0.42, b: 19.8 },
+          { label: '梯度 2', s: 0.88, b: 40.5 },
+          { label: '梯度 3', s: 1.35, b: 62.1 },
+          { label: '梯度 4', s: 1.82, b: 83.2 },
+          { label: '梯度 5', s: 2.30, b: 105.6 }
+        ]
+      },
+      no2_405: {
+        name: '405 nm · NO₂ 标定',
+        points: [
+          { label: '零气', s: 0.025, b: 0.9 },
+          { label: '梯度 1', s: 0.55, b: 36.2 },
+          { label: '梯度 2', s: 1.12, b: 73.5 },
+          { label: '梯度 3', s: 1.70, b: 112.4 },
+          { label: '梯度 4', s: 2.25, b: 147.8 },
+          { label: '梯度 5', s: 2.85, b: 188.6 }
+        ]
+      }
+    };
+
+    const state = {
+      activeTab: 'pas', // 'cal' | 'pas' | 'crd' | 'inv' | 'allan' | 'batch'
+      // Calibration
+      calPreset: 'o3_532', calPoints: [], calRes: null, calHoverIdx: -1,
+      // PAS
+      pasScenario: 'lorentz_std', pasNoise: 0.04, pasDrift: 0.30, pasSep: 65, pasSeed: 101,
+      pasBaseline: 'modpoly2', pasFilter: 'savgol', pasWin: 9, pasPeakMode: 'single', pasModel: 'lorentz',
+      pasData: { name: '', x: [], yRaw: [], xLabel: '频率 (Hz)', unit: 'Hz' }, pasRes: null,
+      pasHoverMain: -1, pasHoverRes: -1,
+      // CRD
+      crdScenario: 'std_aerosol', crdNoise: 0.015, crdBias: 0.05, crdSeed: 202,
+      crdL: 0.50, crdRL: 1.15, crdTau0: 25.0, crdTstart: 2.0, crdLogY: false,
+      crdData: { name: '', t: [], yRaw: [] }, crdRes: null,
+      crdHoverMain: -1, crdHoverRes: -1,
+      // Allan Deviation
+      allanScenario: 'pas_zero', allanTs: 1.0, allanN: 1800, allanLabel: 'b_abs (Mm⁻¹)',
+      allanWhite: 0.80, allanRw: 0.015, allanDrift: 0.35, allanSeed: 505, allanMdlMult: 1,
+      allanData: { name: '', t: [], y: [] }, allanRes: null, allanHoverIdx: -1,
+      // Batch
+      batchMode: 'pas', // 'pas' | 'crd'
+      batchItems: [], batchTrendMetric: 'x0'
+    };
+
+    // =========================================================================
+    // 4.5 UI Toggle Sync Helper (Fixes Button Active Highlight Sync)
+    // =========================================================================
+    function syncToggleStyles(activeId, inactiveId, variant = 'pill') {
+      const a = document.getElementById(activeId), b = document.getElementById(inactiveId);
+      if (!a || !b) return;
+      if (variant === 'pill') {
+        a.className = 'py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition';
+        b.className = 'py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+      } else {
+        a.className = 'py-1.5 px-2.5 rounded-lg border text-xs font-semibold transition border-blue-700 bg-blue-50 text-blue-800';
+        b.className = 'py-1.5 px-2.5 rounded-lg border text-xs font-semibold transition border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
+      }
+    }
+
+    // =========================================================================
+    // 4.6 TAB 0: PAS-CRD Calibration Regression Engine & Rendering
+    // =========================================================================
+    function loadCalPreset(key) {
+      state.calPreset = key;
+      state.calPoints = CAL_PRESETS[key].points.map(p => ({ ...p }));
+      syncToggleStyles(key === 'o3_532' ? 'btnCalPresetO3' : 'btnCalPresetNO2', key === 'o3_532' ? 'btnCalPresetNO2' : 'btnCalPresetO3', 'card');
+      renderCalTable();
+      computeCal();
+    }
+
+    function renderCalTable() {
+      const tbody = document.getElementById('calTableBody');
+      tbody.innerHTML = state.calPoints.map((pt, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-2.5 py-1.5 font-medium text-slate-600">${pt.label}</td>
+          <td class="px-2 py-1.5"><input type="number" step="0.01" data-idx="${idx}" data-field="s" value="${pt.s}" class="cal-input w-full font-mono text-xs bg-white border border-slate-300 rounded px-2 py-1" /></td>
+          <td class="px-2 py-1.5"><input type="number" step="0.1" data-idx="${idx}" data-field="b" value="${pt.b}" class="cal-input w-full font-mono text-xs bg-white border border-slate-300 rounded px-2 py-1" /></td>
+          <td class="px-2 py-1.5 text-center"><button type="button" data-del="${idx}" class="cal-del text-slate-400 hover:text-rose-600 font-bold px-1.5">×</button></td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('.cal-input').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const i = parseInt(e.target.dataset.idx, 10), f = e.target.dataset.field;
+          const v = parseFloat(e.target.value);
+          if (Number.isFinite(v)) { state.calPoints[i][f] = v; computeCal(); }
+        });
+      });
+      tbody.querySelectorAll('.cal-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.calPoints.length <= 3) { showToast('线性回归至少需要保留 3 个标定梯度点'); return; }
+          state.calPoints.splice(parseInt(btn.dataset.del, 10), 1);
+          renderCalTable(); computeCal();
+        });
+      });
+    }
+
+    function computeCal() {
+      const pts = state.calPoints.filter(p => Number.isFinite(p.s) && Number.isFinite(p.b));
+      const n = pts.length;
+      if (n < 3) return;
+      const xs = pts.map(p => p.s), ys = pts.map(p => p.b);
+      const xMean = xs.reduce((a, b) => a + b, 0) / n;
+      const yMean = ys.reduce((a, b) => a + b, 0) / n;
+
+      let sxx = 0, sxy = 0, syy = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = xs[i] - xMean, dy = ys[i] - yMean;
+        sxx += dx * dx; sxy += dx * dy; syy += dy * dy;
+      }
+      if (sxx < 1e-12) return;
+
+      const slope = sxy / sxx;
+      const intercept = yMean - slope * xMean;
+      const yPred = xs.map(x => slope * x + intercept);
+      const residuals = ys.map((y, i) => y - yPred[i]);
+      const sse = residuals.reduce((a, r) => a + r * r, 0);
+      const r2 = syy > 1e-12 ? Math.max(0, 1 - sse / syy) : 0;
+      const dof = Math.max(1, n - 2);
+      const sRes = Math.sqrt(sse / dof);
+      const rmse = Math.sqrt(sse / n);
+      const seSlope = sRes / Math.sqrt(sxx);
+      const seInt = sRes * Math.sqrt(1 / n + (xMean * xMean) / sxx);
+
+      // Approximate 95% two-tailed t-critical value for small dof
+      const tTable = { 1: 12.71, 2: 4.30, 3: 3.18, 4: 2.78, 5: 2.57, 6: 2.45, 7: 2.36, 8: 2.31 };
+      const tCrit = tTable[dof] || 2.15;
+      const relErrPct = Math.abs(slope) > 1e-9 ? (tCrit * seSlope / Math.abs(slope)) * 100 : 0;
+
+      state.calRes = { xs, ys, yPred, residuals, slope, intercept, seSlope, seInt, sRes, r2, rmse, xMean, sxx, n, tCrit, relErrPct };
+
+      document.getElementById('calKpiSlope').textContent = slope.toFixed(2);
+      document.getElementById('calKpiSlopeErr').textContent = `± ${seSlope.toFixed(2)} (1σ SE)`;
+      document.getElementById('calKpiIntercept').textContent = intercept.toFixed(2);
+      document.getElementById('calKpiIntErr').textContent = `± ${seInt.toFixed(2)} Mm⁻¹`;
+      document.getElementById('calKpiR2').textContent = r2.toFixed(5);
+      document.getElementById('calKpiRmse').textContent = `RMSE ${rmse.toFixed(2)} Mm⁻¹`;
+      document.getElementById('calKpiRelErr').textContent = relErrPct.toFixed(2);
+      const sign = intercept >= 0 ? '+' : '-';
+      document.getElementById('calEqBadge').textContent = `b_abs = ${slope.toFixed(2)}·S ${sign} ${Math.abs(intercept).toFixed(2)} (R²=${r2.toFixed(4)})`;
+
+      const diag = document.getElementById('calDiagBadge');
+      if (r2 >= 0.995) {
+        diag.textContent = '线性响应优异 · 可直接用于绝对反演';
+        diag.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+      } else {
+        diag.textContent = '非线性偏差偏大 · 建议排查标气气路或光声池饱和';
+        diag.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300';
+      }
+
+      if (state.activeTab === 'cal') drawCalCharts();
+    }
+
+    function drawCalCharts() {
+      if (!state.calRes || state.activeTab !== 'cal') return;
+      const r = state.calRes;
+      const { ctx, w, h } = setupCanvas(document.getElementById('calMainCanvas'));
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+      const pad = { l: 58, r: 24, t: 28, b: 42 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+      const xMin = Math.min(0, ...r.xs), xMax = Math.max(...r.xs) * 1.12 || 1;
+      const yMin = Math.min(0, ...r.ys) - 5, yMax = Math.max(...r.ys) * 1.14 || 10;
+      const mx = v => pad.l + ((v - xMin) / (xMax - xMin || 1)) * pw;
+      const my = v => pad.t + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+
+      // Grid
+      ctx.strokeStyle = '#F1F5F9'; ctx.lineWidth = 1;
+      niceTicks(xMin, xMax, 6).forEach(tk => { const px = mx(tk); ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke(); });
+      niceTicks(yMin, yMax, 5).forEach(tk => { const py = my(tk); ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke(); });
+      ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+      // Axis labels
+      ctx.fillStyle = '#64748B'; ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      niceTicks(xMin, xMax, 6).forEach(tk => ctx.fillText(fmtTick(tk), mx(tk), pad.t + ph + 6));
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      niceTicks(yMin, yMax, 5).forEach(tk => ctx.fillText(fmtTick(tk), pad.l - 6, my(tk)));
+      ctx.fillStyle = '#475569'; ctx.font = '500 11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('PAS 光声信号幅值 S_PAS (V / a.u.)', pad.l + pw / 2, h - 13);
+
+      ctx.save(); ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+
+      // 95% Confidence Band
+      const steps = 60, upPts = [], loPts = [];
+      for (let i = 0; i <= steps; i++) {
+        const xv = xMin + (i / steps) * (xMax - xMin);
+        const yv = r.slope * xv + r.intercept;
+        const ci = r.tCrit * r.sRes * Math.sqrt(1 / r.n + ((xv - r.xMean) ** 2) / r.sxx);
+        upPts.push([mx(xv), my(yv + ci)]);
+        loPts.push([mx(xv), my(yv - ci)]);
+      }
+      ctx.beginPath();
+      upPts.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py));
+      for (let i = loPts.length - 1; i >= 0; i--) ctx.lineTo(loPts[i][0], loPts[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(29, 78, 216, 0.12)'; ctx.fill();
+
+      // Regression Line
+      ctx.beginPath();
+      ctx.moveTo(mx(xMin), my(r.slope * xMin + r.intercept));
+      ctx.lineTo(mx(xMax), my(r.slope * xMax + r.intercept));
+      ctx.strokeStyle = '#1D4ED8'; ctx.lineWidth = 2.4; ctx.stroke();
+
+      // Scatter Points
+      for (let i = 0; i < r.n; i++) {
+        const px = mx(r.xs[i]), py = my(r.ys[i]);
+        ctx.fillStyle = i === state.calHoverIdx ? '#E11D48' : '#059669';
+        ctx.beginPath(); ctx.arc(px, py, i === state.calHoverIdx ? 6.5 : 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
+      }
+      ctx.restore();
+
+      // Legend
+      ctx.font = '500 11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.arc(pad.l + 6, 13, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#334155'; ctx.fillText('标气实测点', pad.l + 15, 13);
+      ctx.fillStyle = '#1D4ED8'; ctx.fillRect(pad.l + 88, 12, 14, 3);
+      ctx.fillStyle = '#334155'; ctx.fillText('线性回归与 95% 置信带', pad.l + 106, 13);
+
+      if (state.calHoverIdx >= 0 && state.calHoverIdx < r.n) {
+        const i = state.calHoverIdx;
+        drawTooltip(ctx, w, h, mx(r.xs[i]), my(r.ys[i]), state.calPoints[i].label, [
+          { label: 'PAS 信号', val: r.xs[i].toFixed(3), color: '#10B981' },
+          { label: 'CRD 实测', val: `${r.ys[i].toFixed(2)} Mm⁻¹`, color: '#3B82F6' },
+          { label: '拟合残差', val: `${r.residuals[i].toFixed(2)} Mm⁻¹`, color: '#F43F5E' }
+        ]);
+      }
+
+      // Calibration Residual Stem Chart
+      const rc = setupCanvas(document.getElementById('calResCanvas'));
+      const rPad = { l: 58, r: 24, t: 14, b: 28 }, rpw = rc.w - rPad.l - rPad.r, rph = rc.h - rPad.t - rPad.b;
+      rc.ctx.fillStyle = '#FFFFFF'; rc.ctx.fillRect(0, 0, rc.w, rc.h);
+      let maxR = 0.5; r.residuals.forEach(v => maxR = Math.max(maxR, Math.abs(v))); maxR *= 1.3;
+      const rmx = v => rPad.l + ((v - xMin) / (xMax - xMin || 1)) * rpw;
+      const rmy = v => rPad.t + rph - ((v + maxR) / (2 * maxR)) * rph;
+      rc.ctx.strokeStyle = '#CBD5E1'; rc.ctx.strokeRect(rPad.l, rPad.t, rpw, rph);
+      rc.ctx.strokeStyle = '#EF4444'; rc.ctx.setLineDash([4, 3]);
+      rc.ctx.beginPath(); rc.ctx.moveTo(rPad.l, rmy(0)); rc.ctx.lineTo(rPad.l + rpw, rmy(0)); rc.ctx.stroke(); rc.ctx.setLineDash([]);
+      rc.ctx.fillStyle = '#64748B'; rc.ctx.font = '10px "JetBrains Mono", monospace'; rc.ctx.textAlign = 'right'; rc.ctx.textBaseline = 'middle';
+      [-maxR * 0.8, 0, maxR * 0.8].forEach(v => rc.ctx.fillText(v.toFixed(2), rPad.l - 6, rmy(v)));
+
+      for (let i = 0; i < r.n; i++) {
+        const px = rmx(r.xs[i]), py = rmy(r.residuals[i]);
+        rc.ctx.strokeStyle = '#1D4ED8'; rc.ctx.lineWidth = 2;
+        rc.ctx.beginPath(); rc.ctx.moveTo(px, rmy(0)); rc.ctx.lineTo(px, py); rc.ctx.stroke();
+        rc.ctx.fillStyle = '#1D4ED8'; rc.ctx.beginPath(); rc.ctx.arc(px, py, 4, 0, Math.PI * 2); rc.ctx.fill();
+      }
+    }
+
+    // =========================================================================
+    // 7.5 TAB 4: Overlapping Allan Deviation (OADEV) Engine & Rendering
+    // =========================================================================
+    function computeOADEV(y, ts) {
+      const N = y.length;
+      if (N < 16) return null;
+      // Cumulative sum for O(N) cluster averages
+      const S = new Float64Array(N + 1);
+      for (let i = 0; i < N; i++) S[i + 1] = S[i] + y[i];
+
+      // Generate log-spaced integer cluster sizes m from 1 to floor(N/3)
+      const maxM = Math.max(2, Math.floor(N / 3));
+      const mSet = new Set([1, 2, 3, 4, 5]);
+      const steps = 42;
+      for (let k = 0; k <= steps; k++) {
+        const m = Math.round(Math.pow(maxM, k / steps));
+        if (m >= 1 && m <= maxM) mSet.add(m);
+      }
+      const ms = Array.from(mSet).sort((a, b) => a - b);
+
+      const taus = [], adevs = [], errs = [];
+      for (let idx = 0; idx < ms.length; idx++) {
+        const m = ms[idx];
+        const count = N - 2 * m + 1;
+        if (count < 2) continue;
+        let sumSq = 0;
+        const invM = 1 / m;
+        for (let j = 0; j < count; j++) {
+          const diff = (S[j + 2 * m] - 2 * S[j + m] + S[j]) * invM;
+          sumSq += diff * diff;
+        }
+        const oadev = Math.sqrt(sumSq / (2 * count));
+        const dof = Math.max(1, N / m - 1);
+        const err = oadev / Math.sqrt(2 * dof);
+        taus.push(m * ts);
+        adevs.push(Math.max(1e-12, oadev));
+        errs.push(err);
+      }
+
+      let optIdx = 0, minAdev = Infinity;
+      for (let i = 0; i < adevs.length; i++) {
+        if (adevs[i] < minAdev) { minAdev = adevs[i]; optIdx = i; }
+      }
+      return {
+        taus, adevs, errs,
+        optIdx, tauOpt: taus[optIdx], sigmaMin: minAdev, sigma1: adevs[0]
+      };
+    }
+
+    function genAllanSim() {
+      const sc = ALLAN_SCENARIOS[state.allanScenario];
+      const rng = mulberry32(state.allanSeed);
+      const N = state.allanN, ts = state.allanTs;
+      const t = [], y = [];
+      let rwAcc = 0;
+      const driftPerSec = state.allanDrift / 1000.0;
+      for (let i = 0; i < N; i++) {
+        const ti = i * ts;
+        rwAcc += randn(rng) * state.allanRw * Math.sqrt(ts);
+        const val = sc.base + randn(rng) * state.allanWhite + rwAcc + driftPerSec * ti;
+        t.push(ti); y.push(val);
+      }
+      state.allanData = { name: sc.name, t, y };
+    }
+
+    function parseAllanCsv(text) {
+      const lines = text.trim().split(/\r?\n/), ts = [], ys = [];
+      for (let i = 0; i < lines.length; i++) {
+        const parts = lines[i].trim().split(/[,\t;\s]+/).filter(Boolean);
+        if (parts.length === 1) {
+          const v = parseFloat(parts[0]);
+          if (Number.isFinite(v)) { ts.push(ys.length * state.allanTs); ys.push(v); }
+        } else if (parts.length >= 2) {
+          const v0 = parseFloat(parts[0]), v1 = parseFloat(parts[1]);
+          if (Number.isFinite(v0) && Number.isFinite(v1)) { ts.push(v0); ys.push(v1); }
+        }
+      }
+      if (ys.length < 20) return null;
+      const dt = ts.length > 1 && ts[1] > ts[0] ? ts[1] - ts[0] : state.allanTs;
+      return { t: ts, y: ys, dt };
+    }
+
+    function computeAllan() {
+      if (state.allanData.y.length < 16) return;
+      state.allanRes = computeOADEV(state.allanData.y, state.allanTs);
+      if (!state.allanRes) return;
+      const r = state.allanRes;
+      const unitMatch = state.allanLabel.match(/\(([^)]+)\)/);
+      const unit = unitMatch ? unitMatch[1] : '';
+      const dec = r.sigma1 < 0.2 ? 4 : 3;
+
+      document.getElementById('allanPointsBadge').textContent = `${state.allanData.y.length} pts`;
+      document.getElementById('allanSourceTag').textContent = state.allanData.name;
+      document.getElementById('allanKpiSigma1').textContent = r.sigma1.toFixed(dec);
+      document.getElementById('allanUnit1').textContent = unit;
+      document.getElementById('allanUnit2').textContent = unit;
+      document.getElementById('allanKpiTauOpt').textContent = r.tauOpt.toFixed(1);
+      document.getElementById('allanMdlTitle').textContent = `最低探测限 (${state.allanMdlMult}σ MDL)`;
+      document.getElementById('allanKpiMdl').textContent = (r.sigmaMin * state.allanMdlMult).toFixed(dec);
+
+      let diag = '';
+      if (r.optIdx >= r.taus.length - 2) {
+        diag = `全程受白噪声主导，可继续延长积分时间至 >${r.tauOpt.toFixed(0)} s`;
+      } else if (r.tauOpt < 20) {
+        diag = `系统漂移较强！建议积分时间 ≤ ${r.tauOpt.toFixed(0)} s 并排查温控/光路`;
+      } else {
+        diag = `建议平均时间设定在 ${r.tauOpt.toFixed(0)} s 左右，超过后受温漂主导`;
+      }
+      document.getElementById('allanKpiDiag').textContent = diag;
+
+      drawAllanCharts();
+    }
+
+    function drawAllanCharts() {
+      if (!state.allanRes || state.activeTab !== 'allan') return;
+      const r = state.allanRes;
+      const { taus, adevs, errs, optIdx, tauOpt, sigmaMin } = r;
+
+      // 1. Log-Log OADEV Canvas
+      const { ctx, w, h } = setupCanvas(document.getElementById('allanMainCanvas'));
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+      const pad = { l: 64, r: 24, t: 32, b: 42 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+      const logT = taus.map(v => Math.log10(v));
+      const logA = adevs.map(v => Math.log10(v));
+      const xMin = Math.floor(logT[0] * 4) / 4;
+      const xMax = Math.ceil(logT[logT.length - 1] * 4) / 4;
+      let yMin = Math.min(...logA) - 0.28, yMax = Math.max(...logA) + 0.25;
+      const mx = lv => pad.l + ((lv - xMin) / (xMax - xMin || 1)) * pw;
+      const my = lv => pad.t + ph - ((lv - yMin) / (yMax - yMin || 1)) * ph;
+
+      // Shaded Regions: White noise effective vs Drift degradation
+      const xOpt = mx(Math.log10(tauOpt));
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.06)';
+      ctx.fillRect(pad.l, pad.t, Math.max(0, xOpt - pad.l), ph);
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.06)';
+      ctx.fillRect(xOpt, pad.t, Math.max(0, pad.l + pw - xOpt), ph);
+
+      // Log grid lines
+      ctx.strokeStyle = '#F1F5F9'; ctx.lineWidth = 1;
+      for (let e = Math.ceil(xMin); e <= Math.floor(xMax); e++) {
+        const px = mx(e); ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+      }
+      for (let e = Math.ceil(yMin); e <= Math.floor(yMax); e++) {
+        const py = my(e); ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+      }
+      ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+      // Axis Ticks
+      ctx.fillStyle = '#64748B'; ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let e = Math.ceil(xMin); e <= Math.floor(xMax); e++) {
+        ctx.fillText(`10^${e}`, mx(e), pad.t + ph + 6);
+      }
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      niceTicks(yMin, yMax, 5).forEach(lv => {
+        ctx.fillText(Math.pow(10, lv).toExponential(1), pad.l - 6, my(lv));
+      });
+      ctx.fillStyle = '#475569'; ctx.font = '500 11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('积分平均时间 τ (s, 对数坐标)', pad.l + pw / 2, h - 13);
+
+      // Zone Labels
+      ctx.font = '600 10.5px "Noto Sans SC", sans-serif'; ctx.textBaseline = 'top';
+      if (xOpt - pad.l > 95) {
+        ctx.fillStyle = '#059669'; ctx.textAlign = 'left';
+        ctx.fillText('← 白噪声平均有效区 (斜率 -1/2)', pad.l + 8, pad.t + 8);
+      }
+      if (pad.l + pw - xOpt > 90) {
+        ctx.fillStyle = '#E11D48'; ctx.textAlign = 'right';
+        ctx.fillText('漂移恶化区 →', pad.l + pw - 8, pad.t + 8);
+      }
+
+      ctx.save(); ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+
+      // White Noise -1/2 Reference Dashed Line anchored at (taus[0], adevs[0])
+      const refY0 = logA[0];
+      const refYEnd = refY0 - 0.5 * (xMax - logT[0]);
+      ctx.strokeStyle = '#94A3B8'; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(mx(logT[0]), my(refY0)); ctx.lineTo(mx(xMax), my(refYEnd)); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#64748B'; ctx.font = '600 10px "JetBrains Mono", monospace'; ctx.textAlign = 'left';
+      ctx.fillText('White Noise (-1/2)', mx(logT[0] + (xMax - logT[0]) * 0.15), my(refY0 - 0.5 * (xMax - logT[0]) * 0.15) + 12);
+
+      // 1-sigma Confidence Error Bars
+      ctx.strokeStyle = 'rgba(29, 78, 216, 0.35)'; ctx.lineWidth = 1.3;
+      for (let i = 0; i < taus.length; i++) {
+        const px = mx(logT[i]);
+        const yHi = my(Math.log10(adevs[i] + errs[i]));
+        const yLo = my(Math.log10(Math.max(1e-12, adevs[i] - errs[i])));
+        ctx.beginPath(); ctx.moveTo(px, yHi); ctx.lineTo(px, yLo); ctx.stroke();
+      }
+
+      // OADEV Main Curve
+      ctx.beginPath();
+      for (let i = 0; i < taus.length; i++) i === 0 ? ctx.moveTo(mx(logT[i]), my(logA[i])) : ctx.lineTo(mx(logT[i]), my(logA[i]));
+      ctx.strokeStyle = '#1D4ED8'; ctx.lineWidth = 2.4; ctx.stroke();
+
+      // Data Points
+      ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#1D4ED8'; ctx.lineWidth = 1.8;
+      for (let i = 0; i < taus.length; i++) {
+        ctx.beginPath(); ctx.arc(mx(logT[i]), my(logA[i]), 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      // Highlight Optimum Point (tauOpt, sigmaMin)
+      const yOpt = my(Math.log10(sigmaMin));
+      ctx.strokeStyle = '#059669'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(xOpt, yOpt); ctx.lineTo(xOpt, pad.t + ph); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad.l, yOpt); ctx.lineTo(xOpt, yOpt); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.arc(xOpt, yOpt, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
+
+      // Hover Crosshair
+      if (state.allanHoverIdx >= 0 && state.allanHoverIdx < taus.length) {
+        const hi = state.allanHoverIdx, hx = mx(logT[hi]);
+        ctx.strokeStyle = 'rgba(29, 78, 216, 0.4)'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.restore();
+
+      if (state.allanHoverIdx >= 0 && state.allanHoverIdx < taus.length) {
+        const hi = state.allanHoverIdx;
+        drawTooltip(ctx, w, h, mx(logT[hi]), my(logA[hi]), `τ = ${taus[hi].toFixed(1)} s`, [
+          { label: 'OADEV (1σ)', val: adevs[hi].toExponential(3), color: '#3B82F6' },
+          { label: '3σ MDL', val: (adevs[hi] * 3).toExponential(3), color: '#10B981' },
+          { label: '误差棒 ±', val: errs[hi].toExponential(2), color: '#94A3B8' }
+        ]);
+      }
+
+      // 2. Lower Time Series + Moving Average Canvas
+      const tc = setupCanvas(document.getElementById('allanTsCanvas'));
+      const tPad = { l: 64, r: 24, t: 14, b: 30 }, tpw = tc.w - tPad.l - tPad.r, tph = tc.h - tPad.t - tPad.b;
+      tc.ctx.fillStyle = '#FFFFFF'; tc.ctx.fillRect(0, 0, tc.w, tc.h);
+
+      const { t, y } = state.allanData;
+      const maWin = Math.max(5, Math.min(151, Math.round(tauOpt / state.allanTs) | 1));
+      document.getElementById('allanMaBadge').textContent = `滑动平均窗口: ${(maWin * state.allanTs).toFixed(0)} s`;
+      const yMa = applyFilter(y, 'moving_avg', maWin);
+
+      let tyMin = Infinity, tyMax = -Infinity;
+      y.forEach(v => { if (v < tyMin) tyMin = v; if (v > tyMax) tyMax = v; });
+      const tym = (tyMax - tyMin) * 0.1 || 0.1; tyMin -= tym; tyMax += tym;
+      const tmx = v => tPad.l + ((v - t[0]) / (t[t.length - 1] - t[0] || 1)) * tpw;
+      const tmy = v => tPad.t + tph - ((v - tyMin) / (tyMax - tyMin || 1)) * tph;
+
+      tc.ctx.strokeStyle = '#CBD5E1'; tc.ctx.strokeRect(tPad.l, tPad.t, tpw, tph);
+      tc.ctx.fillStyle = '#64748B'; tc.ctx.font = '10px "JetBrains Mono", monospace';
+      tc.ctx.textAlign = 'right'; tc.ctx.textBaseline = 'middle';
+      niceTicks(tyMin, tyMax, 3).forEach(v => tc.ctx.fillText(fmtTick(v), tPad.l - 6, tmy(v)));
+      tc.ctx.textAlign = 'center'; tc.ctx.textBaseline = 'top';
+      niceTicks(t[0], t[t.length - 1], 5).forEach(v => tc.ctx.fillText(`${v.toFixed(0)}s`, tmx(v), tPad.t + tph + 5));
+
+      // Raw series (thin light slate)
+      tc.ctx.beginPath();
+      for (let i = 0; i < t.length; i++) i === 0 ? tc.ctx.moveTo(tmx(t[i]), tmy(y[i])) : tc.ctx.lineTo(tmx(t[i]), tmy(y[i]));
+      tc.ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)'; tc.ctx.lineWidth = 1; tc.ctx.stroke();
+
+      // Moving average curve (bold blue)
+      tc.ctx.beginPath();
+      for (let i = 0; i < t.length; i++) i === 0 ? tc.ctx.moveTo(tmx(t[i]), tmy(yMa[i])) : tc.ctx.lineTo(tmx(t[i]), tmy(yMa[i]));
+      tc.ctx.strokeStyle = '#1D4ED8'; tc.ctx.lineWidth = 2; tc.ctx.stroke();
+    }
+
+    // =========================================================================
+    // 8. TAB 5: Batch CSV Trend Analysis (PAS & CRD Dual Mode)
+    // =========================================================================
+    // 5. TAB 1: PAS Logic & Rendering
+    // =========================================================================
+    function genPasSim() {
+      const sc = PAS_SCENARIOS[state.pasScenario];
+      const rng = mulberry32(state.pasSeed);
+      const x = [], yRaw = [], step = (sc.xMax - sc.xMin) / (sc.n - 1);
+      let p1x = sc.p1.x0, p2x = sc.p2 ? sc.p2.x0 : null;
+      if (state.pasScenario === 'double_overlap') { p1x = 1650 - state.pasSep / 2; p2x = 1650 + state.pasSep / 2; }
+      for (let i = 0; i < sc.n; i++) {
+        const xi = sc.xMin + i * step, u = (xi - sc.xMin) / (sc.xMax - sc.xMin);
+        let sig = evalPeak(xi, sc.p1.A, p1x, sc.p1.fwhm, sc.model);
+        if (sc.peakMode === 'double' && sc.p2) sig += evalPeak(xi, sc.p2.A, p2x, sc.p2.fwhm, sc.model);
+        const drift = 0.1 + state.pasDrift * (sc.dType === 'linear' ? (0.8 * u - 0.15) : (1.25 * (u - 0.38) ** 2 + 0.35 * u));
+        x.push(xi); yRaw.push(sig + drift + randn(rng) * state.pasNoise);
+      }
+      state.pasData = { name: sc.name, x, yRaw, xLabel: sc.xLabel, unit: sc.unit };
+    }
+
+    function computePas() {
+      if (state.pasData.x.length < 6) return;
+      state.pasRes = runPasPipeline(state.pasData.x, state.pasData.yRaw, {
+        baseline: state.pasBaseline, filter: state.pasFilter, windowSize: state.pasWin,
+        peakMode: state.pasPeakMode, model: state.pasModel
+      });
+      const m = state.pasRes.metrics, u = state.pasData.unit, dec = u === 'nm' ? 2 : 1;
+      document.getElementById('pasPointsBadge').textContent = `${state.pasData.x.length} pts`;
+      document.getElementById('pasSourceTag').textContent = state.pasData.name;
+
+      const sGrid = document.getElementById('pasKpiSingle'), dGrid = document.getElementById('pasKpiDouble');
+      if (m.peakMode === 'single') {
+        sGrid.classList.remove('hidden'); dGrid.classList.add('hidden'); dGrid.classList.remove('grid');
+        document.getElementById('pasKpiX0').textContent = m.x0.toFixed(dec);
+        document.getElementById('pasUnitX0').textContent = u;
+        document.getElementById('pasKpiFwhm').textContent = m.fwhm.toFixed(dec);
+        document.getElementById('pasUnitFwhm').textContent = u;
+        document.getElementById('pasKpiQ').textContent = m.q.toFixed(1);
+        document.getElementById('pasKpiSnr').textContent = m.snr.toFixed(1);
+        document.getElementById('pasKpiR2').textContent = m.r2.toFixed(4);
+        document.getElementById('pasKpiRmse').textContent = `RMSE ${m.rmse.toFixed(4)}`;
+      } else {
+        sGrid.classList.add('hidden'); dGrid.classList.remove('hidden'); dGrid.classList.add('grid');
+        document.getElementById('pasDP1X0').textContent = `${m.p1.x0.toFixed(dec)} ${u}`;
+        document.getElementById('pasDP1Fwhm').textContent = m.p1.fwhm.toFixed(dec);
+        document.getElementById('pasDP1Q').textContent = m.p1.q.toFixed(1);
+        document.getElementById('pasDP1Area').textContent = `占比 ${m.p1.areaPct.toFixed(1)}%`;
+        document.getElementById('pasDP2X0').textContent = `${m.p2.x0.toFixed(dec)} ${u}`;
+        document.getElementById('pasDP2Fwhm').textContent = m.p2.fwhm.toFixed(dec);
+        document.getElementById('pasDP2Q').textContent = m.p2.q.toFixed(1);
+        document.getElementById('pasDP2Area').textContent = `占比 ${m.p2.areaPct.toFixed(1)}%`;
+        document.getElementById('pasDDeltaX').textContent = `${m.deltaX.toFixed(dec)} ${u}`;
+        document.getElementById('pasDRs').textContent = m.rs.toFixed(2);
+        document.getElementById('pasDSnr').textContent = `${m.snr.toFixed(1)} dB`;
+        document.getElementById('pasDR2').textContent = m.r2.toFixed(4);
+      }
+      const b = document.getElementById('pasResBadge');
+      if (m.r2 >= 0.96) {
+        b.textContent = '残差均匀 · 拟合良好';
+        b.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+      } else {
+        b.textContent = '存在残差偏差 · 建议调整基线或切换双峰';
+        b.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300';
+      }
+      drawPasCharts();
+    }
+
+    function drawPasCharts() {
+      if (!state.pasRes || state.activeTab !== 'pas') return;
+      const { x, yRaw, xLabel, unit } = state.pasData;
+      const { baseline, yProc, yFit, yPeak1, yPeak2, residuals, metrics } = state.pasRes;
+
+      // Main Chart
+      const { ctx, w, h } = setupCanvas(document.getElementById('pasMainCanvas'));
+      const pad = { l: 56, r: 20, t: 30, b: 40 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+
+      let yMin = Infinity, yMax = -Infinity;
+      [yRaw, yProc, yFit].forEach(arr => arr.forEach(v => { if (v < yMin) yMin = v; if (v > yMax) yMax = v; }));
+      const ym = (yMax - yMin) * 0.1 || 0.1; yMin -= ym; yMax += ym;
+      const xMin = x[0], xMax = x[x.length - 1];
+      const mx = v => pad.l + ((v - xMin) / (xMax - xMin || 1)) * pw;
+      const my = v => pad.t + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+
+      ctx.strokeStyle = '#F1F5F9'; ctx.lineWidth = 1;
+      niceTicks(xMin, xMax, 6).forEach(t => { const px = mx(t); ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke(); });
+      niceTicks(yMin, yMax, 5).forEach(t => { const py = my(t); ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke(); });
+      ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+      ctx.fillStyle = '#64748B'; ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      niceTicks(xMin, xMax, 6).forEach(t => ctx.fillText(fmtTick(t), mx(t), pad.t + ph + 6));
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      niceTicks(yMin, yMax, 5).forEach(t => ctx.fillText(fmtTick(t), pad.l - 7, my(t)));
+      ctx.fillStyle = '#475569'; ctx.font = '500 11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(xLabel, pad.l + pw / 2, h - 13);
+
+      ctx.save(); ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+      if (state.pasPeakMode === 'double' && yPeak1 && yPeak2) {
+        const baseY = my(metrics.y0);
+        const drawSub = (arr, sc, fc) => {
+          ctx.beginPath(); ctx.moveTo(mx(x[0]), baseY);
+          for (let i = 0; i < x.length; i++) ctx.lineTo(mx(x[i]), my(arr[i]));
+          ctx.lineTo(mx(x[x.length - 1]), baseY); ctx.closePath(); ctx.fillStyle = fc; ctx.fill();
+          ctx.beginPath();
+          for (let i = 0; i < x.length; i++) i === 0 ? ctx.moveTo(mx(x[i]), my(arr[i])) : ctx.lineTo(mx(x[i]), my(arr[i]));
+          ctx.strokeStyle = sc; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+        };
+        drawSub(yPeak1, '#059669', 'rgba(16, 185, 129, 0.16)');
+        drawSub(yPeak2, '#E11D48', 'rgba(244, 63, 94, 0.15)');
+      }
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+      for (let i = 0; i < x.length; i++) { ctx.beginPath(); ctx.arc(mx(x[i]), my(yRaw[i]), 2, 0, Math.PI * 2); ctx.fill(); }
+      if (state.pasBaseline !== 'none') {
+        ctx.beginPath();
+        for (let i = 0; i < x.length; i++) i === 0 ? ctx.moveTo(mx(x[i]), my(baseline[i])) : ctx.lineTo(mx(x[i]), my(baseline[i]));
+        ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.beginPath();
+      for (let i = 0; i < x.length; i++) i === 0 ? ctx.moveTo(mx(x[i]), my(yProc[i])) : ctx.lineTo(mx(x[i]), my(yProc[i]));
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.7; ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i < x.length; i++) i === 0 ? ctx.moveTo(mx(x[i]), my(yFit[i])) : ctx.lineTo(mx(x[i]), my(yFit[i]));
+      ctx.strokeStyle = '#1D4ED8'; ctx.lineWidth = 2.4; ctx.stroke();
+
+      if (state.pasHoverMain >= 0 && state.pasHoverMain < x.length) {
+        const hi = state.pasHoverMain, hx = mx(x[hi]);
+        ctx.strokeStyle = 'rgba(29, 78, 216, 0.4)'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#1D4ED8'; ctx.beginPath(); ctx.arc(hx, my(yFit[hi]), 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      if (state.pasHoverMain >= 0 && state.pasHoverMain < x.length) {
+        const hi = state.pasHoverMain;
+        const rows = [
+          { label: '原始', val: yRaw[hi].toFixed(4), color: '#94A3B8' },
+          { label: '滤波', val: yProc[hi].toFixed(4), color: '#64748B' },
+          { label: '拟合', val: yFit[hi].toFixed(4), color: '#3B82F6' }
+        ];
+        if (state.pasPeakMode === 'double' && yPeak1) {
+          rows.push({ label: 'Peak 1', val: yPeak1[hi].toFixed(4), color: '#10B981' });
+          rows.push({ label: 'Peak 2', val: yPeak2[hi].toFixed(4), color: '#F43F5E' });
+        }
+        drawTooltip(ctx, w, h, mx(x[hi]), my(yFit[hi]), `X = ${x[hi].toFixed(2)} ${unit}`, rows);
+      }
+
+      // Residual Chart
+      const rc = setupCanvas(document.getElementById('pasResCanvas'));
+      const rPad = { l: 56, r: 20, t: 12, b: 28 }, rpw = rc.w - rPad.l - rPad.r, rph = rc.h - rPad.t - rPad.b;
+      rc.ctx.fillStyle = '#FFFFFF'; rc.ctx.fillRect(0, 0, rc.w, rc.h);
+      let maxR = 0.01; residuals.forEach(v => maxR = Math.max(maxR, Math.abs(v))); maxR *= 1.2;
+      const rmx = v => rPad.l + ((v - xMin) / (xMax - xMin || 1)) * rpw;
+      const rmy = v => rPad.t + rph - ((v + maxR) / (2 * maxR)) * rph;
+      rc.ctx.strokeStyle = '#CBD5E1'; rc.ctx.strokeRect(rPad.l, rPad.t, rpw, rph);
+      rc.ctx.strokeStyle = '#EF4444'; rc.ctx.setLineDash([4, 3]);
+      rc.ctx.beginPath(); rc.ctx.moveTo(rPad.l, rmy(0)); rc.ctx.lineTo(rPad.l + rpw, rmy(0)); rc.ctx.stroke(); rc.ctx.setLineDash([]);
+      rc.ctx.fillStyle = '#64748B'; rc.ctx.font = '10px "JetBrains Mono", monospace'; rc.ctx.textAlign = 'right'; rc.ctx.textBaseline = 'middle';
+      [-maxR * 0.8, 0, maxR * 0.8].forEach(v => rc.ctx.fillText(v.toFixed(3), rPad.l - 6, rmy(v)));
+      rc.ctx.beginPath();
+      for (let i = 0; i < x.length; i++) i === 0 ? rc.ctx.moveTo(rmx(x[i]), rmy(residuals[i])) : rc.ctx.lineTo(rmx(x[i]), rmy(residuals[i]));
+      rc.ctx.strokeStyle = '#475569'; rc.ctx.lineWidth = 1.4; rc.ctx.stroke();
+    }
+
+    // =========================================================================
+    // 6. TAB 2: CRD Logic & Rendering
+    // =========================================================================
+    function genCrdSim() {
+      const sc = CRD_SCENARIOS[state.crdScenario];
+      const rng = mulberry32(state.crdSeed);
+      const n = 300, tMax = 100.0, t = [], yRaw = [];
+      for (let i = 0; i < n; i++) {
+        const ti = (i / (n - 1)) * tMax;
+        // Add laser shut-off transient spike for t < 1.8 us
+        const spike = ti < 1.8 ? 0.35 * Math.exp(-ti / 0.5) : 0;
+        const val = 1.0 * Math.exp(-ti / sc.tau) + state.crdBias + spike + randn(rng) * state.crdNoise;
+        t.push(ti); yRaw.push(val);
+      }
+      state.crdData = { name: sc.name, t, yRaw };
+    }
+
+    function computeCrd() {
+      if (state.crdData.t.length < 8) return;
+      state.crdRes = runCrdPipeline(state.crdData.t, state.crdData.yRaw, {
+        L: state.crdL, RL: state.crdRL, tau0: state.crdTau0, tStart: state.crdTstart
+      });
+      if (!state.crdRes) return;
+      const m = state.crdRes.metrics;
+      document.getElementById('crdPointsBadge').textContent = `${state.crdData.t.length} pts`;
+      document.getElementById('crdSourceTag').textContent = state.crdData.name;
+      document.getElementById('crdKpiTau0').textContent = m.tau0.toFixed(2);
+      document.getElementById('crdKpiTau').textContent = m.tau.toFixed(2);
+      document.getElementById('crdKpiBext').textContent = m.b_ext.toFixed(2);
+      document.getElementById('crdKpiR').textContent = `${m.R_mirror.toFixed(4)}%`;
+      document.getElementById('crdKpiR2').textContent = m.r2.toFixed(5);
+      document.getElementById('crdKpiBias').textContent = `B=${m.B.toFixed(3)}`;
+      drawCrdCharts();
+    }
+
+    function drawCrdCharts() {
+      if (!state.crdRes || state.activeTab !== 'crd') return;
+      const { t, yRaw } = state.crdData;
+      const { tFit, residuals, yFitFull, yEmptyRef, metrics } = state.crdRes;
+
+      const { ctx, w, h } = setupCanvas(document.getElementById('crdMainCanvas'));
+      const pad = { l: 58, r: 20, t: 30, b: 40 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+
+      const tMin = t[0], tMax = t[t.length - 1];
+      const tx = v => state.crdLogY ? Math.log10(Math.max(1e-4, v - metrics.B)) : v;
+
+      let yMin = Infinity, yMax = -Infinity;
+      const scanY = (arr) => arr.forEach(v => { const tv = tx(v); if (tv < yMin) yMin = tv; if (tv > yMax) yMax = tv; });
+      scanY(yRaw); scanY(yFitFull); scanY(yEmptyRef);
+      if (state.crdLogY) { yMin = Math.max(-3.2, yMin); yMax += 0.2; }
+      else { const ym = (yMax - yMin) * 0.08 || 0.1; yMin -= ym; yMax += ym; }
+
+      const mx = v => pad.l + ((v - tMin) / (tMax - tMin || 1)) * pw;
+      const my = v => pad.t + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+
+      // Grid
+      ctx.strokeStyle = '#F1F5F9'; ctx.lineWidth = 1;
+      niceTicks(tMin, tMax, 6).forEach(tk => { const px = mx(tk); ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke(); });
+      niceTicks(yMin, yMax, 5).forEach(tk => { const py = my(tk); ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke(); });
+
+      // Shaded excluded transient region (t < tStart)
+      const xCut = mx(state.crdTstart);
+      if (xCut > pad.l) {
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.fillRect(pad.l, pad.t, Math.min(pw, xCut - pad.l), ph);
+        ctx.strokeStyle = '#94A3B8'; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(xCut, pad.t); ctx.lineTo(xCut, pad.t + ph); ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(pad.l, pad.t, pw, ph);
+      ctx.fillStyle = '#64748B'; ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      niceTicks(tMin, tMax, 6).forEach(tk => ctx.fillText(fmtTick(tk), mx(tk), pad.t + ph + 6));
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      niceTicks(yMin, yMax, 5).forEach(tk => ctx.fillText(state.crdLogY ? `10^${tk.toFixed(1)}` : fmtTick(tk), pad.l - 6, my(tk)));
+
+      ctx.fillStyle = '#475569'; ctx.font = '500 11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('衰荡时间 t (μs)', pad.l + pw / 2, h - 13);
+
+      ctx.save(); ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+      // Empty cavity reference dashed curve
+      ctx.beginPath();
+      for (let i = 0; i < t.length; i++) i === 0 ? ctx.moveTo(mx(t[i]), my(tx(yEmptyRef[i]))) : ctx.lineTo(mx(t[i]), my(tx(yEmptyRef[i])));
+      ctx.strokeStyle = '#059669'; ctx.lineWidth = 1.8; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+
+      // Raw points
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.6)';
+      for (let i = 0; i < t.length; i++) {
+        ctx.beginPath(); ctx.arc(mx(t[i]), my(tx(yRaw[i])), 2.1, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Fitted curve
+      ctx.beginPath();
+      for (let i = 0; i < t.length; i++) i === 0 ? ctx.moveTo(mx(t[i]), my(tx(yFitFull[i]))) : ctx.lineTo(mx(t[i]), my(tx(yFitFull[i])));
+      ctx.strokeStyle = '#E11D48'; ctx.lineWidth = 2.4; ctx.stroke();
+
+      if (state.crdHoverMain >= 0 && state.crdHoverMain < t.length) {
+        const hi = state.crdHoverMain, hx = mx(t[hi]);
+        ctx.strokeStyle = 'rgba(29, 78, 216, 0.4)'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.restore();
+
+      // Legend
+      ctx.font = '500 11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const lg = [
+        { l: '样品原始信号', c: '#64748B' }, { l: '单指数拟合 (τ)', c: '#E11D48' }, { l: '空腔参考 (τ₀)', c: '#059669' }
+      ];
+      let lx = pad.l;
+      lg.forEach(item => {
+        ctx.fillStyle = item.c; ctx.fillRect(lx, 12, 12, 3);
+        ctx.fillStyle = '#334155'; ctx.fillText(item.l, lx + 16, 13);
+        lx += ctx.measureText(item.l).width + 32;
+      });
+
+      if (state.crdHoverMain >= 0 && state.crdHoverMain < t.length) {
+        const hi = state.crdHoverMain;
+        drawTooltip(ctx, w, h, mx(t[hi]), my(tx(yFitFull[hi])), `t = ${t[hi].toFixed(2)} μs`, [
+          { label: '原始光强', val: yRaw[hi].toFixed(4), color: '#94A3B8' },
+          { label: '样品拟合', val: yFitFull[hi].toFixed(4), color: '#F43F5E' },
+          { label: '空腔参考', val: yEmptyRef[hi].toFixed(4), color: '#10B981' }
+        ]);
+      }
+
+      // CRD Residual Chart
+      const rc = setupCanvas(document.getElementById('crdResCanvas'));
+      const rPad = { l: 58, r: 20, t: 12, b: 28 }, rpw = rc.w - rPad.l - rPad.r, rph = rc.h - rPad.t - rPad.b;
+      rc.ctx.fillStyle = '#FFFFFF'; rc.ctx.fillRect(0, 0, rc.w, rc.h);
+      let maxR = 0.005; residuals.forEach(v => maxR = Math.max(maxR, Math.abs(v))); maxR *= 1.25;
+      const rmx = v => rPad.l + ((v - tFit[0]) / (tFit[tFit.length - 1] - tFit[0] || 1)) * rpw;
+      const rmy = v => rPad.t + rph - ((v + maxR) / (2 * maxR)) * rph;
+      rc.ctx.strokeStyle = '#CBD5E1'; rc.ctx.strokeRect(rPad.l, rPad.t, rpw, rph);
+      rc.ctx.strokeStyle = '#EF4444'; rc.ctx.setLineDash([4, 3]);
+      rc.ctx.beginPath(); rc.ctx.moveTo(rPad.l, rmy(0)); rc.ctx.lineTo(rPad.l + rpw, rmy(0)); rc.ctx.stroke(); rc.ctx.setLineDash([]);
+      rc.ctx.fillStyle = '#64748B'; rc.ctx.font = '10px "JetBrains Mono", monospace'; rc.ctx.textAlign = 'right'; rc.ctx.textBaseline = 'middle';
+      [-maxR * 0.8, 0, maxR * 0.8].forEach(v => rc.ctx.fillText(v.toFixed(4), rPad.l - 6, rmy(v)));
+      rc.ctx.beginPath();
+      for (let i = 0; i < tFit.length; i++) i === 0 ? rc.ctx.moveTo(rmx(tFit[i]), rmy(residuals[i])) : rc.ctx.lineTo(rmx(tFit[i]), rmy(residuals[i]));
+      rc.ctx.strokeStyle = '#1D4ED8'; rc.ctx.lineWidth = 1.4; rc.ctx.stroke();
+    }
+
+    // =========================================================================
+    // 7. TAB 3: PAS-CRD Combined Optical Inversion & Uncertainty Propagation
+    // =========================================================================
+    function computeInversion() {
+      const l1 = parseFloat(document.getElementById('invLambda1').value) || 532;
+      const l2 = parseFloat(document.getElementById('invLambda2').value) || 405;
+      const b_ext1 = parseFloat(document.getElementById('invBext').value) || 0;
+      const b_ext2 = parseFloat(document.getElementById('invBext2').value) || 0.1;
+      const e_ext = (parseFloat(document.getElementById('invBextErr').value) || 0) / 100;
+      const b_abs1 = parseFloat(document.getElementById('invBabs').value) || 0;
+      const b_abs2 = parseFloat(document.getElementById('invBabs2').value) || 0.1;
+      const e_abs = (parseFloat(document.getElementById('invBabsErr').value) || 0) / 100;
+
+      const warn = document.getElementById('invWarnBox');
+      warn.classList.toggle('hidden', b_abs1 <= b_ext1 && b_abs2 <= b_ext2);
+
+      // Scattering & Uncertainty at lambda1 & lambda2
+      const b_sca1 = b_ext1 - b_abs1;
+      const b_sca2 = b_ext2 - b_abs2;
+      const d_ext1 = b_ext1 * e_ext, d_abs1 = b_abs1 * e_abs;
+      const d_sca1 = Math.sqrt(d_ext1 * d_ext1 + d_abs1 * d_abs1);
+
+      // Dual-wavelength SSA & Error Propagation
+      const ssa1 = b_ext1 > 1e-9 ? b_sca1 / b_ext1 : 0;
+      const ssa2 = b_ext2 > 1e-9 ? b_sca2 / b_ext2 : 0;
+      const d_ssa1 = Math.abs(1 - ssa1) * Math.sqrt(e_abs * e_abs + e_ext * e_ext);
+      const d_ssa2 = Math.abs(1 - ssa2) * Math.sqrt(e_abs * e_abs + e_ext * e_ext);
+
+      // Angstrom Exponents: AEE, AAE, SAE + Uncertainty Propagation
+      const lnLam = (l1 > 0 && l2 > 0 && l1 !== l2) ? Math.log(l1 / l2) : NaN;
+      let aee = NaN, d_aee = NaN, aae = NaN, d_aae = NaN, sae = NaN;
+      if (Number.isFinite(lnLam)) {
+        if (b_ext1 > 0 && b_ext2 > 0) {
+          aee = -Math.log(b_ext1 / b_ext2) / lnLam;
+          d_aee = (Math.SQRT2 * e_ext) / Math.abs(lnLam);
+        }
+        if (b_abs1 > 0 && b_abs2 > 0) {
+          aae = -Math.log(b_abs1 / b_abs2) / lnLam;
+          d_aae = (Math.SQRT2 * e_abs) / Math.abs(lnLam);
+        }
+        if (b_sca1 > 0 && b_sca2 > 0) {
+          sae = -Math.log(b_sca1 / b_sca2) / lnLam;
+        }
+      }
+
+      document.getElementById('invOutSsa').textContent = ssa1.toFixed(3);
+      document.getElementById('invOutSsaErr').textContent = `± ${d_ssa1.toFixed(3)} (${l1}nm)`;
+      document.getElementById('invOutSsa2').textContent = `SSA(${l2}nm): ${ssa2.toFixed(3)} ± ${d_ssa2.toFixed(3)}`;
+
+      document.getElementById('invOutAee').textContent = Number.isFinite(aee) ? aee.toFixed(2) : '--';
+      document.getElementById('invOutAeeErr').textContent = Number.isFinite(d_aee) ? `± ${d_aee.toFixed(2)} (误差传递)` : '--';
+      let aeeHint = '输入双波长消光以评估粒径模态';
+      if (Number.isFinite(aee)) {
+        if (aee >= 1.5) aeeHint = 'AEE ≥ 1.5 → 细模态颗粒主导';
+        else if (aee >= 0.8) aeeHint = '0.8–1.5 → 细/粗模态混合';
+        else aeeHint = 'AEE < 0.8 → 粗模态/沙尘主导';
+      }
+      document.getElementById('invOutAeeHint').textContent = aeeHint;
+
+      document.getElementById('invOutAae').textContent = Number.isFinite(aae) ? aae.toFixed(2) : '--';
+      document.getElementById('invOutAaeErr').textContent = Number.isFinite(d_aae) ? `± ${d_aae.toFixed(2)} (误差传递)` : '--';
+      let aaeHint = '输入双波长吸收以评估成分';
+      if (Number.isFinite(aae)) {
+        if (aae < 1.25) aaeHint = 'AAE ≈ 1.0 → 黑碳 (BC) 主导';
+        else if (aae <= 1.8) aaeHint = '1.25–1.8 → 黑碳包裹/混合态';
+        else aaeHint = 'AAE > 1.8 → 显著棕碳(BrC)/沙尘';
+      }
+      document.getElementById('invOutAaeHint').textContent = aaeHint;
+
+      document.getElementById('invOutBsca').textContent = b_sca1.toFixed(1);
+      document.getElementById('invOutBscaErr').textContent = `± ${d_sca1.toFixed(1)} Mm⁻¹`;
+      document.getElementById('invOutSae').textContent = `SAE: ${Number.isFinite(sae) ? sae.toFixed(2) : '--'}`;
+
+      if (state.activeTab === 'inv') {
+        drawInvBarChart(l1, l2, b_ext1, d_ext1, b_abs1, Math.max(0, b_sca1), b_ext2, b_ext2 * e_ext, b_abs2, Math.max(0, b_sca2));
+        drawInvMatrixChart(aee, d_aee, aae, d_aae);
+        drawInvGaugeChart(l1, ssa1, d_ssa1, l2, ssa2, d_ssa2);
+      }
+    }
+
+    function drawInvBarChart(l1, l2, b_ext1, d_ext1, b_abs1, b_sca1, b_ext2, d_ext2, b_abs2, b_sca2) {
+      const { ctx, w, h } = setupCanvas(document.getElementById('invBarCanvas'));
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+      const pad = { l: 50, r: 18, t: 26, b: 36 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      const yMax = Math.max(b_ext1 + d_ext1, b_ext2 + d_ext2, 10) * 1.18;
+      const my = v => pad.t + ph - (v / yMax) * ph;
+
+      ctx.strokeStyle = '#F1F5F9'; ctx.lineWidth = 1;
+      niceTicks(0, yMax, 4).forEach(tk => { const py = my(tk); ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke(); });
+      ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(pad.l, pad.t, pw, ph);
+
+      ctx.fillStyle = '#64748B'; ctx.font = '10px "JetBrains Mono", monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      niceTicks(0, yMax, 4).forEach(tk => ctx.fillText(fmtTick(tk), pad.l - 5, my(tk)));
+
+      const bw = Math.min(48, pw / 6.5);
+      const drawPair = (cx, label, be, de, ba, bs) => {
+        const x1 = cx - bw * 0.56, x2 = cx + bw * 0.56;
+        const hAbs = ph - (my(ba) - pad.t), hSca = ph - (my(bs) - pad.t);
+        ctx.fillStyle = '#E11D48'; ctx.fillRect(x1 - bw / 2, pad.t + ph - hAbs, bw, hAbs);
+        ctx.fillStyle = '#1D4ED8'; ctx.fillRect(x1 - bw / 2, pad.t + ph - hAbs - hSca, bw, hSca);
+        const yExt = my(be);
+        ctx.fillStyle = '#334155'; ctx.fillRect(x2 - bw / 2, yExt, bw, pad.t + ph - yExt);
+        ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(x2, my(be + de)); ctx.lineTo(x2, my(Math.max(0, be - de))); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x2 - 5, my(be + de)); ctx.lineTo(x2 + 5, my(be + de)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x2 - 5, my(Math.max(0, be - de))); ctx.lineTo(x2 + 5, my(Math.max(0, be - de))); ctx.stroke();
+        ctx.fillStyle = '#0F172A'; ctx.font = '600 11px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText(label, cx, pad.t + ph + 8);
+      };
+
+      drawPair(pad.l + pw * 0.27, `λ₁ = ${l1} nm`, b_ext1, d_ext1, b_abs1, b_sca1);
+      drawPair(pad.l + pw * 0.73, `λ₂ = ${l2} nm`, b_ext2, d_ext2, b_abs2, b_sca2);
+
+      // Legend
+      ctx.font = '500 10.5px "Noto Sans SC", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const lg = [{ l: '吸收 b_abs', c: '#E11D48' }, { l: '散射 b_sca', c: '#1D4ED8' }, { l: '总消光 b_ext', c: '#334155' }];
+      let lx = pad.l;
+      lg.forEach(item => {
+        ctx.fillStyle = item.c; ctx.fillRect(lx, 10, 10, 8);
+        ctx.fillStyle = '#334155'; ctx.fillText(item.l, lx + 13, 14);
+        lx += ctx.measureText(item.l).width + 24;
+      });
+    }
+
+    function drawInvMatrixChart(aee, d_aee, aae, d_aae) {
+      const { ctx, w, h } = setupCanvas(document.getElementById('invMatrixCanvas'));
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+      const pad = { l: 48, r: 18, t: 18, b: 38 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      const xMin = 0, xMax = 2.8, yMin = 0, yMax = 3.6;
+      const mx = v => pad.l + ((Math.max(xMin, Math.min(xMax, v)) - xMin) / (xMax - xMin)) * pw;
+      const my = v => pad.t + ph - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * ph;
+
+      // Physical aerosol typing zones (based on Cappa et al. / Russell et al.)
+      const drawZone = (x0, x1, y0, y1, color, text) => {
+        const px0 = mx(x0), px1 = mx(x1), py0 = my(y1), py1 = my(y0);
+        ctx.fillStyle = color; ctx.fillRect(px0, py0, px1 - px0, py1 - py0);
+        ctx.fillStyle = '#475569'; ctx.font = '600 10px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, (px0 + px1) / 2, (py0 + py1) / 2);
+      };
+      drawZone(0, 0.9, 1.5, 3.6, 'rgba(234, 88, 12, 0.13)', '矿物沙尘 / 粗模态');
+      drawZone(0.9, 2.8, 1.5, 3.6, 'rgba(217, 119, 6, 0.13)', '生物质燃烧 / 棕碳 (BrC)');
+      drawZone(0.9, 2.8, 0.4, 1.5, 'rgba(30, 41, 59, 0.08)', '黑碳 (BC) / 细模态');
+      drawZone(0, 0.9, 0, 1.5, 'rgba(2, 132, 199, 0.08)', '海盐 / 粗模态混合');
+
+      ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(pad.l, pad.t, pw, ph);
+      ctx.strokeStyle = '#94A3B8'; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(mx(0.9), pad.t); ctx.lineTo(mx(0.9), pad.t + ph); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad.l, my(1.5)); ctx.lineTo(pad.l + pw, my(1.5)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Ticks
+      ctx.fillStyle = '#64748B'; ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      [0, 0.5, 1.0, 1.5, 2.0, 2.5].forEach(v => ctx.fillText(v.toFixed(1), mx(v), pad.t + ph + 5));
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      [0, 1.0, 2.0, 3.0].forEach(v => ctx.fillText(v.toFixed(1), pad.l - 6, my(v)));
+      ctx.fillStyle = '#334155'; ctx.font = '600 10.5px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('消光 Ångström 指数 (AEE)', pad.l + pw / 2, h - 12);
+
+      // Plot Current Sample Point with Error Bars
+      if (Number.isFinite(aee) && Number.isFinite(aae)) {
+        const px = mx(aee), py = my(aae);
+        ctx.strokeStyle = '#1D4ED8'; ctx.lineWidth = 1.8;
+        if (Number.isFinite(d_aee)) {
+          ctx.beginPath(); ctx.moveTo(mx(aee - d_aee), py); ctx.lineTo(mx(aee + d_aee), py); ctx.stroke();
+        }
+        if (Number.isFinite(d_aae)) {
+          ctx.beginPath(); ctx.moveTo(px, my(aae - d_aae)); ctx.lineTo(px, my(aae + d_aae)); ctx.stroke();
+        }
+        ctx.fillStyle = '#E11D48'; ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#0F172A'; ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        ctx.textAlign = px > pad.l + pw * 0.65 ? 'right' : 'left';
+        ctx.fillText(`(${aee.toFixed(2)}, ${aae.toFixed(2)})`, px + (px > pad.l + pw * 0.65 ? -10 : 10), py - 8);
+      }
+    }
+
+    function drawInvGaugeChart(l1, ssa1, d_ssa1, l2, ssa2, d_ssa2) {
+      const { ctx, w, h } = setupCanvas(document.getElementById('invGaugeCanvas'));
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+      const pad = { l: 36, r: 36, t: 44, b: 36 }, pw = w - pad.l - pad.r, barH = 26;
+      const mx = v => pad.l + Math.max(0, Math.min(1, v)) * pw;
+
+      // 3 zones: 0-0.4 Strong Absorption, 0.4-0.8 Mixed, 0.8-1.0 Strong Scattering
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.20)'; ctx.fillRect(mx(0), pad.t, mx(0.4) - mx(0), barH);
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.20)'; ctx.fillRect(mx(0.4), pad.t, mx(0.8) - mx(0.4), barH);
+      ctx.fillStyle = 'rgba(29, 78, 216, 0.20)'; ctx.fillRect(mx(0.8), pad.t, mx(1.0) - mx(0.8), barH);
+      ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(pad.l, pad.t, pw, barH);
+
+      // lambda 2 marker (violet)
+      const x2Lo = mx(ssa2 - d_ssa2), x2Hi = mx(ssa2 + d_ssa2), x2Mid = mx(ssa2);
+      ctx.fillStyle = 'rgba(124, 58, 237, 0.28)'; ctx.fillRect(x2Lo, pad.t - 3, Math.max(2, x2Hi - x2Lo), barH + 6);
+      ctx.strokeStyle = '#7C3AED'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(x2Mid, pad.t - 6); ctx.lineTo(x2Mid, pad.t + barH + 6); ctx.stroke();
+
+      // lambda 1 marker (emerald)
+      const x1Lo = mx(ssa1 - d_ssa1), x1Hi = mx(ssa1 + d_ssa1), x1Mid = mx(ssa1);
+      ctx.fillStyle = 'rgba(5, 150, 105, 0.35)'; ctx.fillRect(x1Lo, pad.t - 5, Math.max(2, x1Hi - x1Lo), barH + 10);
+      ctx.strokeStyle = '#059669'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x1Mid, pad.t - 8); ctx.lineTo(x1Mid, pad.t + barH + 8); ctx.stroke();
+
+      ctx.font = '700 11.5px "JetBrains Mono", monospace'; ctx.textBaseline = 'bottom';
+      ctx.fillStyle = '#059669'; ctx.textAlign = 'left';
+      ctx.fillText(`● λ₁(${l1}nm) SSA = ${ssa1.toFixed(3)} ± ${d_ssa1.toFixed(3)}`, pad.l, pad.t - 14);
+      ctx.fillStyle = '#7C3AED'; ctx.textAlign = 'right';
+      ctx.fillText(`● λ₂(${l2}nm) SSA = ${ssa2.toFixed(3)} ± ${d_ssa2.toFixed(3)}`, pad.l + pw, pad.t - 14);
+
+      ctx.fillStyle = '#475569'; ctx.font = '500 11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText('强吸收区 (黑碳 0–0.4)', mx(0.2), pad.t + barH + 10);
+      ctx.fillText('混合态气溶胶 (0.4–0.8)', mx(0.6), pad.t + barH + 10);
+      ctx.fillText('强散射区 (0.8–1.0)', mx(0.9), pad.t + barH + 10);
+    }
+
+    // =========================================================================
+    // 8. TAB 4: Batch CSV Trend Analysis (PAS & CRD Dual Mode)
+    // =========================================================================
+    function syncBatchMetricOptions() {
+      const sel = document.getElementById('batchTrendMetric');
+      if (state.batchMode === 'pas') {
+        sel.innerHTML = `<option value="x0">主峰频率 f₀ (Hz)</option><option value="fwhm">半高宽 FWHM</option><option value="q">品质因数 Q</option><option value="snr">信噪比 SNR (dB)</option>`;
+        state.batchTrendMetric = 'x0';
+        document.getElementById('btnBatchDemo').textContent = '一键生成 5 组 PAS 温漂模拟数据';
+        document.getElementById('batchDropHint').textContent = '当前模式：PAS 光声谱批量处理（自动基线扣除 + Savitzky-Golay 滤波 + 洛伦兹拟合）';
+      } else {
+        sel.innerHTML = `<option value="b_ext">消光系数 b_ext (Mm⁻¹)</option><option value="tau">衰荡时间 τ (μs)</option><option value="r2">拟合优度 R²</option>`;
+        state.batchTrendMetric = 'b_ext';
+        document.getElementById('btnBatchDemo').textContent = '一键生成 5 组 CRD 浓度梯度模拟数据';
+        document.getElementById('batchDropHint').textContent = '当前模式：CRD 腔衰荡批量处理（自动单指数拟合 + 消光系数反演）';
+      }
+    }
+
+    function genBatchDemo() {
+      if (state.batchMode === 'pas') {
+        const temps = [20, 30, 40, 50, 60];
+        state.batchItems = temps.map((T, idx) => {
+          const rng = mulberry32(3000 + T * 13), x = [], yRaw = [];
+          for (let i = 0; i < 260; i++) {
+            const xi = 1450 + (i / 259) * 400, u = i / 259;
+            const sig = evalPeak(xi, 1.15 - idx * 0.05, 1670 - idx * 12, 42 + idx * 5, 'lorentz');
+            yRaw.push(sig + 0.1 + (0.2 + idx * 0.1) * u + randn(rng) * (0.03 + idx * 0.01));
+            x.push(xi);
+          }
+          const res = runPasPipeline(x, yRaw, { baseline: 'modpoly2', filter: 'savgol', windowSize: 9, peakMode: 'single', model: 'lorentz' });
+          return { name: `PAS_${T}C.csv`, x, yRaw, res };
+        });
+      } else {
+        const concs = [10, 25, 50, 80, 120];
+        const taus = [22.8, 19.6, 15.8, 12.6, 9.8];
+        state.batchItems = concs.map((C, idx) => {
+          const rng = mulberry32(4000 + C * 19), t = [], yRaw = [];
+          for (let i = 0; i < 260; i++) {
+            const ti = (i / 259) * 100;
+            const spike = ti < 1.8 ? 0.3 * Math.exp(-ti / 0.5) : 0;
+            yRaw.push(Math.exp(-ti / taus[idx]) + 0.05 + spike + randn(rng) * 0.015);
+            t.push(ti);
+          }
+          const res = runCrdPipeline(t, yRaw, { L: state.crdL, RL: state.crdRL, tau0: state.crdTau0, tStart: state.crdTstart });
+          return { name: `CRD_Conc_${C}ug.csv`, x: t, yRaw, res };
+        });
+      }
+      renderBatchAll();
+      showToast(`已生成 5 组 ${state.batchMode.toUpperCase()} 模拟数据并完成批处理`);
+    }
+
+    function renderBatchAll() {
+      const n = state.batchItems.length;
+      const pill = document.getElementById('batchCountPill');
+      pill.textContent = n; pill.classList.toggle('hidden', n === 0);
+      document.getElementById('batchTableCount').textContent = `共 ${n} 个样本`;
+
+      const thead = document.getElementById('batchTableHead'), tbody = document.getElementById('batchTableBody');
+      if (state.batchMode === 'pas') {
+        thead.innerHTML = `<tr><th class="px-4 py-2.5">文件名</th><th class="px-3 py-2.5">中心 f₀</th><th class="px-3 py-2.5">FWHM</th><th class="px-3 py-2.5">Q值</th><th class="px-3 py-2.5">SNR (dB)</th><th class="px-3 py-2.5">R²</th><th class="px-4 py-2.5 text-right">操作</th></tr>`;
+      } else {
+        thead.innerHTML = `<tr><th class="px-4 py-2.5">文件名</th><th class="px-3 py-2.5">衰荡时间 τ (μs)</th><th class="px-3 py-2.5">消光 b_ext (Mm⁻¹)</th><th class="px-3 py-2.5">本底 B</th><th class="px-3 py-2.5">R²</th><th class="px-4 py-2.5 text-right">操作</th></tr>`;
+      }
+
+      if (n === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">暂无批量数据，请上传 CSV 或点击上方一键生成模拟数据</td></tr>`;
+      } else {
+        tbody.innerHTML = state.batchItems.map((item, idx) => {
+          const m = item.res.metrics, col = COLORS[idx % COLORS.length];
+          if (state.batchMode === 'pas') {
+            return `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-mono font-semibold flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${col}"></span>${item.name}</td><td class="px-3 py-2 font-mono">${m.x0.toFixed(1)}</td><td class="px-3 py-2 font-mono">${m.fwhm.toFixed(1)}</td><td class="px-3 py-2 font-mono text-blue-700 font-semibold">${m.q.toFixed(1)}</td><td class="px-3 py-2 font-mono">${m.snr.toFixed(1)}</td><td class="px-3 py-2 font-mono text-emerald-700">${m.r2.toFixed(4)}</td><td class="px-4 py-2 text-right"><button data-idx="${idx}" class="btn-b-view px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded border border-blue-200">在单谱视图中查看</button></td></tr>`;
+          }
+          return `<tr class="hover:bg-slate-50"><td class="px-4 py-2 font-mono font-semibold flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${col}"></span>${item.name}</td><td class="px-3 py-2 font-mono text-blue-700 font-semibold">${m.tau.toFixed(2)}</td><td class="px-3 py-2 font-mono text-rose-600 font-semibold">${m.b_ext.toFixed(2)}</td><td class="px-3 py-2 font-mono">${m.B.toFixed(3)}</td><td class="px-3 py-2 font-mono text-emerald-700">${m.r2.toFixed(5)}</td><td class="px-4 py-2 text-right"><button data-idx="${idx}" class="btn-b-view px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded border border-blue-200">在单谱视图中查看</button></td></tr>`;
+        }).join('');
+
+        tbody.querySelectorAll('.btn-b-view').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const item = state.batchItems[parseInt(btn.dataset.idx, 10)];
+            if (state.batchMode === 'pas') {
+              state.pasData = { name: item.name, x: item.x.slice(), yRaw: item.yRaw.slice(), xLabel: 'X', unit: '' };
+              switchTab('pas'); computePas();
+            } else {
+              state.crdData = { name: item.name, t: item.x.slice(), yRaw: item.yRaw.slice() };
+              switchTab('crd'); computeCrd();
+            }
+            showToast(`已加载 ${item.name} 至单谱精细视图`);
+          });
+        });
+      }
+
+      if (state.activeTab === 'batch') { drawBatchOverlay(); drawBatchTrend(); }
+    }
+
+    function drawBatchOverlay() {
+      const { ctx, w, h } = setupCanvas(document.getElementById('batchOverlayCanvas'));
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+      if (state.batchItems.length === 0) {
+        ctx.fillStyle = '#94A3B8'; ctx.font = '13px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('暂无批量样本数据', w / 2, h / 2); return;
+      }
+      const pad = { l: 52, r: 18, t: 28, b: 36 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+      state.batchItems.forEach(it => {
+        const yArr = state.batchMode === 'pas' ? it.res.yProc : it.res.yFitFull;
+        for (let i = 0; i < it.x.length; i++) {
+          if (it.x[i] < xMin) xMin = it.x[i]; if (it.x[i] > xMax) xMax = it.x[i];
+          if (yArr[i] < yMin) yMin = yArr[i]; if (yArr[i] > yMax) yMax = yArr[i];
+        }
+      });
+      const ym = (yMax - yMin) * 0.1 || 0.1; yMin -= ym; yMax += ym;
+      const mx = v => pad.l + ((v - xMin) / (xMax - xMin || 1)) * pw;
+      const my = v => pad.t + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+
+      ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(pad.l, pad.t, pw, ph);
+      ctx.fillStyle = '#64748B'; ctx.font = '10.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      niceTicks(xMin, xMax, 5).forEach(t => ctx.fillText(fmtTick(t), mx(t), pad.t + ph + 5));
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      niceTicks(yMin, yMax, 5).forEach(t => ctx.fillText(fmtTick(t), pad.l - 6, my(t)));
+
+      state.batchItems.forEach((it, idx) => {
+        const yArr = state.batchMode === 'pas' ? it.res.yProc : it.res.yFitFull;
+        ctx.beginPath();
+        for (let i = 0; i < it.x.length; i++) i === 0 ? ctx.moveTo(mx(it.x[i]), my(yArr[i])) : ctx.lineTo(mx(it.x[i]), my(yArr[i]));
+        ctx.strokeStyle = COLORS[idx % COLORS.length]; ctx.lineWidth = 2; ctx.stroke();
+      });
+    }
+
+    function drawBatchTrend() {
+      const { ctx, w, h } = setupCanvas(document.getElementById('batchTrendCanvas'));
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+      if (state.batchItems.length === 0) {
+        ctx.fillStyle = '#94A3B8'; ctx.font = '13px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('暂无趋势数据', w / 2, h / 2); return;
+      }
+      const key = state.batchTrendMetric;
+      const vals = state.batchItems.map(it => it.res.metrics[key]);
+      const labels = state.batchItems.map(it => it.name.replace(/\.(csv|txt)$/i, ''));
+      const pad = { l: 56, r: 24, t: 26, b: 40 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      let yMin = Math.min(...vals), yMax = Math.max(...vals);
+      const yp = (yMax - yMin) * 0.2 || 1; yMin -= yp; yMax += yp;
+      const mx = i => vals.length === 1 ? pad.l + pw / 2 : pad.l + (i / (vals.length - 1)) * pw;
+      const my = v => pad.t + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+
+      ctx.strokeStyle = '#CBD5E1'; ctx.strokeRect(pad.l, pad.t, pw, ph);
+      ctx.fillStyle = '#64748B'; ctx.font = '10.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      niceTicks(yMin, yMax, 5).forEach(t => ctx.fillText(fmtTick(t), pad.l - 6, my(t)));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      labels.forEach((l, i) => ctx.fillText(l.slice(0, 10), mx(i), pad.t + ph + 7));
+
+      ctx.beginPath();
+      vals.forEach((v, i) => i === 0 ? ctx.moveTo(mx(i), my(v)) : ctx.lineTo(mx(i), my(v)));
+      ctx.strokeStyle = '#1D4ED8'; ctx.lineWidth = 2.4; ctx.stroke();
+
+      vals.forEach((v, i) => {
+        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(mx(i), my(v), 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = COLORS[i % COLORS.length]; ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.fillStyle = '#0F172A'; ctx.font = '600 10.5px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText(v.toFixed(key === 'r2' ? 4 : 1), mx(i), my(v) - 8);
+      });
+    }
+
+    // =========================================================================
+    // 9. Navigation & Event Bindings
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const map = {
+        cal: ['tabBtnCal', 'viewCal'],
+        pas: ['tabBtnPas', 'viewPas'],
+        crd: ['tabBtnCrd', 'viewCrd'],
+        inv: ['tabBtnInv', 'viewInv'],
+        allan: ['tabBtnAllan', 'viewAllan'],
+        batch: ['tabBtnBatch', 'viewBatch']
+      };
+      Object.entries(map).forEach(([k, [btnId, viewId]]) => {
+        const b = document.getElementById(btnId), v = document.getElementById(viewId);
+        if (k === tab) {
+          b.className = 'nav-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-blue-700 shadow-sm flex items-center gap-1.5';
+          v.classList.remove('hidden'); v.classList.add('flex');
+        } else {
+          b.className = 'nav-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+          v.classList.add('hidden'); v.classList.remove('flex');
+        }
+      });
+      requestAnimationFrame(() => {
+        if (tab === 'cal') drawCalCharts();
+        else if (tab === 'pas') drawPasCharts();
+        else if (tab === 'crd') drawCrdCharts();
+        else if (tab === 'inv') computeInversion();
+        else if (tab === 'allan') drawAllanCharts();
+        else { drawBatchOverlay(); drawBatchTrend(); }
+      });
+    }
+
+    function bindEvents() {
+      // Main Tabs
+      document.getElementById('tabBtnCal').addEventListener('click', () => switchTab('cal'));
+      document.getElementById('tabBtnPas').addEventListener('click', () => switchTab('pas'));
+      document.getElementById('tabBtnCrd').addEventListener('click', () => switchTab('crd'));
+      document.getElementById('tabBtnInv').addEventListener('click', () => switchTab('inv'));
+      document.getElementById('tabBtnAllan').addEventListener('click', () => switchTab('allan'));
+      document.getElementById('tabBtnBatch').addEventListener('click', () => switchTab('batch'));
+
+      // Algorithm Documentation Modal
+      const algoModal = document.getElementById('algoModal');
+      const closeAlgo = () => { algoModal.classList.add('hidden'); algoModal.classList.remove('flex'); };
+      document.getElementById('btnOpenAlgo').addEventListener('click', () => {
+        algoModal.classList.remove('hidden'); algoModal.classList.add('flex');
+      });
+      document.getElementById('btnCloseAlgo').addEventListener('click', closeAlgo);
+      algoModal.addEventListener('click', e => { if (e.target === algoModal) closeAlgo(); });
+      window.addEventListener('keydown', e => { if (e.key === 'Escape' && !algoModal.classList.contains('hidden')) closeAlgo(); });
+
+      // Calibration Controls
+      document.getElementById('btnCalPresetO3').addEventListener('click', () => loadCalPreset('o3_532'));
+      document.getElementById('btnCalPresetNO2').addEventListener('click', () => loadCalPreset('no2_405'));
+      document.getElementById('btnCalAddRow').addEventListener('click', () => {
+        const last = state.calPoints[state.calPoints.length - 1] || { s: 1.0, b: 45.0 };
+        state.calPoints.push({
+          label: `梯度 ${state.calPoints.length}`,
+          s: Number((last.s + 0.5).toFixed(2)),
+          b: Number((last.b + (state.calRes ? state.calRes.slope * 0.5 : 22.5)).toFixed(1))
+        });
+        renderCalTable(); computeCal();
+      });
+      document.getElementById('btnApplyCalToSys').addEventListener('click', () => {
+        if (!state.calRes) return;
+        document.getElementById('pasCalFactor').value = state.calRes.slope.toFixed(2);
+        document.getElementById('invBabsErr').value = Math.max(0.5, state.calRes.relErrPct).toFixed(2);
+        computeInversion();
+        showToast(`已回填 C_cal = ${state.calRes.slope.toFixed(2)} 与 δ_cal = ${state.calRes.relErrPct.toFixed(2)}% 至系统`);
+      });
+      document.getElementById('btnCalExportPng').addEventListener('click', () => exportCanvasPng('calMainCanvas', 'pas_crd_calibration.png'));
+      document.getElementById('btnCalExportCsv').addEventListener('click', () => {
+        if (!state.calRes) return;
+        let csv = 'Label,PAS_Signal,CRD_b_ext_Mm-1,Predicted_b_abs,Residual\n';
+        state.calPoints.forEach((p, i) => {
+          csv += `${p.label},${p.s},${p.b},${state.calRes.yPred[i].toFixed(4)},${state.calRes.residuals[i].toFixed(4)}\n`;
+        });
+        downloadText(`calibration_${state.calPreset}.csv`, csv); showToast('已导出标定回归数据 CSV');
+      });
+      const calCanvas = document.getElementById('calMainCanvas');
+      calCanvas.addEventListener('mousemove', e => {
+        if (!state.calRes) return;
+        const rect = calCanvas.getBoundingClientRect();
+        const xMin = Math.min(0, ...state.calRes.xs), xMax = Math.max(...state.calRes.xs) * 1.12 || 1;
+        const frac = (e.clientX - rect.left - 58) / (rect.width - 82);
+        if (frac < 0 || frac > 1) { state.calHoverIdx = -1; drawCalCharts(); return; }
+        const targetX = xMin + frac * (xMax - xMin);
+        let best = -1, bestDist = Infinity;
+        state.calRes.xs.forEach((xv, i) => { const d = Math.abs(xv - targetX); if (d < bestDist) { bestDist = d; best = i; } });
+        state.calHoverIdx = bestDist < (xMax - xMin) * 0.08 ? best : -1;
+        drawCalCharts();
+      });
+      calCanvas.addEventListener('mouseleave', () => { state.calHoverIdx = -1; drawCalCharts(); });
+
+      // PAS Controls (with fixed active button highlight sync)
+      document.getElementById('pasSrcSim').addEventListener('click', () => {
+        syncToggleStyles('pasSrcSim', 'pasSrcUpload', 'pill');
+        document.getElementById('pasPanelSim').classList.remove('hidden');
+        document.getElementById('pasPanelUpload').classList.add('hidden');
+        genPasSim(); computePas();
+      });
+      document.getElementById('pasSrcUpload').addEventListener('click', () => {
+        syncToggleStyles('pasSrcUpload', 'pasSrcSim', 'pill');
+        document.getElementById('pasPanelUpload').classList.remove('hidden');
+        document.getElementById('pasPanelSim').classList.add('hidden');
+      });
+      document.getElementById('pasScenario').addEventListener('change', (e) => {
+        state.pasScenario = e.target.value;
+        const sc = PAS_SCENARIOS[state.pasScenario];
+        state.pasNoise = sc.noise; state.pasDrift = sc.drift;
+        state.pasPeakMode = sc.peakMode; state.pasModel = sc.model;
+        syncToggleStyles(sc.peakMode === 'single' ? 'pasModeSingle' : 'pasModeDouble', sc.peakMode === 'single' ? 'pasModeDouble' : 'pasModeSingle', 'card');
+        syncToggleStyles(sc.model === 'lorentz' ? 'pasModelLorentz' : 'pasModelGauss', sc.model === 'lorentz' ? 'pasModelGauss' : 'pasModelLorentz', 'card');
+        document.getElementById('sliderPasNoise').value = sc.noise; document.getElementById('valPasNoise').textContent = sc.noise.toFixed(2);
+        document.getElementById('sliderPasDrift').value = sc.drift; document.getElementById('valPasDrift').textContent = sc.drift.toFixed(2);
+        document.getElementById('pasSepWrap').classList.toggle('hidden', state.pasScenario !== 'double_overlap');
+        genPasSim(); computePas();
+      });
+      document.getElementById('sliderPasNoise').addEventListener('input', e => { state.pasNoise = +e.target.value; document.getElementById('valPasNoise').textContent = state.pasNoise.toFixed(2); genPasSim(); computePas(); });
+      document.getElementById('sliderPasDrift').addEventListener('input', e => { state.pasDrift = +e.target.value; document.getElementById('valPasDrift').textContent = state.pasDrift.toFixed(2); genPasSim(); computePas(); });
+      document.getElementById('sliderPasSep').addEventListener('input', e => { state.pasSep = +e.target.value; document.getElementById('valPasSep').textContent = `${state.pasSep} Hz`; genPasSim(); computePas(); });
+      document.getElementById('btnPasRegen').addEventListener('click', () => { state.pasSeed = Math.floor(Math.random() * 99999); genPasSim(); computePas(); });
+      document.getElementById('btnPasDlCsv').addEventListener('click', () => {
+        let csv = `${state.pasData.xLabel},PAS_Signal\n`;
+        state.pasData.x.forEach((xi, i) => csv += `${xi.toFixed(4)},${state.pasData.yRaw[i].toFixed(6)}\n`);
+        downloadText(`pas_${state.pasScenario}.csv`, csv); showToast('已下载 PAS 示例 CSV');
+      });
+      document.getElementById('pasBaseline').addEventListener('change', e => { state.pasBaseline = e.target.value; computePas(); });
+      document.getElementById('pasFilter').addEventListener('change', e => { state.pasFilter = e.target.value; computePas(); });
+      document.getElementById('sliderPasWin').addEventListener('input', e => { state.pasWin = +e.target.value; document.getElementById('valPasWin').textContent = `${state.pasWin} pts`; computePas(); });
+      document.getElementById('pasModeSingle').addEventListener('click', () => {
+        state.pasPeakMode = 'single'; syncToggleStyles('pasModeSingle', 'pasModeDouble', 'card'); computePas();
+      });
+      document.getElementById('pasModeDouble').addEventListener('click', () => {
+        state.pasPeakMode = 'double'; syncToggleStyles('pasModeDouble', 'pasModeSingle', 'card'); computePas();
+      });
+      document.getElementById('pasModelLorentz').addEventListener('click', () => {
+        state.pasModel = 'lorentz'; syncToggleStyles('pasModelLorentz', 'pasModelGauss', 'card'); computePas();
+      });
+      document.getElementById('pasModelGauss').addEventListener('click', () => {
+        state.pasModel = 'gauss'; syncToggleStyles('pasModelGauss', 'pasModelLorentz', 'card'); computePas();
+      });
+      document.getElementById('btnPasExportPng').addEventListener('click', () => exportCanvasPng('pasMainCanvas', 'pas_fit.png'));
+      document.getElementById('btnPasResPng').addEventListener('click', () => exportCanvasPng('pasResCanvas', 'pas_residual.png'));
+      document.getElementById('btnPasExportCsv').addEventListener('click', () => {
+        if (!state.pasRes) return;
+        let csv = 'X,Raw,Baseline,Processed,Fitted,Residual\n';
+        state.pasData.x.forEach((xi, i) => csv += [xi, state.pasData.yRaw[i], state.pasRes.baseline[i], state.pasRes.yProc[i], state.pasRes.yFit[i], state.pasRes.residuals[i]].map(v => v.toFixed(6)).join(',') + '\n');
+        downloadText('pas_fit_result.csv', csv); showToast('已导出 PAS 拟合结果 CSV');
+      });
+      document.getElementById('btnSyncPasToInv').addEventListener('click', () => {
+        if (!state.pasRes) return;
+        const cal = parseFloat(document.getElementById('pasCalFactor').value) || 45;
+        const b_abs = state.pasRes.metrics.A * cal;
+        const target = document.getElementById('pasSyncTarget').value;
+        const targetId = target === 'l2' ? 'invBabs2' : 'invBabs';
+        document.getElementById(targetId).value = b_abs.toFixed(2);
+        switchTab('inv');
+        showToast(`已同步 PAS b_abs(${target === 'l2' ? 'λ₂' : 'λ₁'}) = ${b_abs.toFixed(2)} Mm⁻¹`);
+      });
+
+      // PAS Upload
+      const pDrop = document.getElementById('pasDropZone'), pIn = document.getElementById('pasFileInput');
+      const loadPasFile = f => {
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+          const p = parseCsvTwoCol(ev.target.result);
+          if (!p) { showToast('解析失败：需包含至少 8 行两列数值'); return; }
+          state.pasData = { name: f.name, x: p.x, yRaw: p.yRaw, xLabel: p.xLabel, unit: '' };
+          const st = document.getElementById('pasUploadStatus'); st.textContent = `已加载: ${f.name} (${p.x.length} pts)`; st.classList.remove('hidden');
+          computePas(); showToast(`成功导入 ${f.name}`);
+        };
+        r.readAsText(f);
+      };
+      pDrop.addEventListener('click', () => pIn.click());
+      pIn.addEventListener('change', e => loadPasFile(e.target.files[0]));
+      pDrop.addEventListener('dragover', e => e.preventDefault());
+      pDrop.addEventListener('drop', e => { e.preventDefault(); loadPasFile(e.dataTransfer.files[0]); });
+
+      // CRD Controls
+      document.getElementById('crdSrcSim').addEventListener('click', () => {
+        syncToggleStyles('crdSrcSim', 'crdSrcUpload', 'pill');
+        document.getElementById('crdPanelSim').classList.remove('hidden');
+        document.getElementById('crdPanelUpload').classList.add('hidden');
+        genCrdSim(); computeCrd();
+      });
+      document.getElementById('crdSrcUpload').addEventListener('click', () => {
+        syncToggleStyles('crdSrcUpload', 'crdSrcSim', 'pill');
+        document.getElementById('crdPanelUpload').classList.remove('hidden');
+        document.getElementById('crdPanelSim').classList.add('hidden');
+      });
+      document.getElementById('crdScenario').addEventListener('change', e => {
+        state.crdScenario = e.target.value;
+        const sc = CRD_SCENARIOS[state.crdScenario];
+        state.crdNoise = sc.noise; state.crdBias = sc.bias; state.crdTau0 = sc.tau0;
+        document.getElementById('sliderCrdNoise').value = sc.noise; document.getElementById('valCrdNoise').textContent = sc.noise.toFixed(3);
+        document.getElementById('sliderCrdBias').value = sc.bias; document.getElementById('valCrdBias').textContent = sc.bias.toFixed(2);
+        document.getElementById('crdTau0').value = sc.tau0;
+        genCrdSim(); computeCrd();
+      });
+      document.getElementById('sliderCrdNoise').addEventListener('input', e => { state.crdNoise = +e.target.value; document.getElementById('valCrdNoise').textContent = state.crdNoise.toFixed(3); genCrdSim(); computeCrd(); });
+      document.getElementById('sliderCrdBias').addEventListener('input', e => { state.crdBias = +e.target.value; document.getElementById('valCrdBias').textContent = state.crdBias.toFixed(2); genCrdSim(); computeCrd(); });
+      document.getElementById('btnCrdRegen').addEventListener('click', () => { state.crdSeed = Math.floor(Math.random() * 99999); genCrdSim(); computeCrd(); });
+      document.getElementById('btnCrdDlCsv').addEventListener('click', () => {
+        let csv = 'time_us,intensity\n';
+        state.crdData.t.forEach((ti, i) => csv += `${ti.toFixed(4)},${state.crdData.yRaw[i].toFixed(6)}\n`);
+        downloadText(`crd_${state.crdScenario}.csv`, csv); showToast('已下载 CRD 示例 CSV');
+      });
+      document.getElementById('crdL').addEventListener('input', e => { state.crdL = +e.target.value || 0.5; computeCrd(); });
+      document.getElementById('crdRL').addEventListener('input', e => { state.crdRL = +e.target.value || 1.15; computeCrd(); });
+      document.getElementById('crdTau0').addEventListener('input', e => { state.crdTau0 = +e.target.value || 25.0; computeCrd(); });
+      document.getElementById('sliderCrdTstart').addEventListener('input', e => { state.crdTstart = +e.target.value; document.getElementById('valCrdTstart').textContent = `${state.crdTstart.toFixed(1)} μs`; computeCrd(); });
+      document.getElementById('crdAxisLinear').addEventListener('click', () => {
+        state.crdLogY = false;
+        document.getElementById('crdAxisLinear').className = 'px-2.5 py-1 rounded-md bg-white text-blue-700 shadow-xs';
+        document.getElementById('crdAxisLog').className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+        drawCrdCharts();
+      });
+      document.getElementById('crdAxisLog').addEventListener('click', () => {
+        state.crdLogY = true;
+        document.getElementById('crdAxisLog').className = 'px-2.5 py-1 rounded-md bg-white text-blue-700 shadow-xs';
+        document.getElementById('crdAxisLinear').className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+        drawCrdCharts();
+      });
+      document.getElementById('btnCrdExportPng').addEventListener('click', () => exportCanvasPng('crdMainCanvas', 'crd_decay.png'));
+      document.getElementById('btnCrdResPng').addEventListener('click', () => exportCanvasPng('crdResCanvas', 'crd_residual.png'));
+      document.getElementById('btnSyncCrdToInv').addEventListener('click', () => {
+        if (!state.crdRes) return;
+        const be = state.crdRes.metrics.b_ext;
+        const target = document.getElementById('crdSyncTarget').value;
+        const targetId = target === 'l2' ? 'invBext2' : 'invBext';
+        document.getElementById(targetId).value = be.toFixed(2);
+        switchTab('inv');
+        showToast(`已同步 CRD b_ext(${target === 'l2' ? 'λ₂' : 'λ₁'}) = ${be.toFixed(2)} Mm⁻¹`);
+      });
+
+      // CRD Upload
+      const cDrop = document.getElementById('crdDropZone'), cIn = document.getElementById('crdFileInput');
+      const loadCrdFile = f => {
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+          const p = parseCsvTwoCol(ev.target.result);
+          if (!p) { showToast('解析失败：需包含至少 8 行两列数值'); return; }
+          state.crdData = { name: f.name, t: p.x, yRaw: p.yRaw };
+          const st = document.getElementById('crdUploadStatus'); st.textContent = `已加载: ${f.name} (${p.x.length} pts)`; st.classList.remove('hidden');
+          computeCrd(); showToast(`成功导入 ${f.name}`);
+        };
+        r.readAsText(f);
+      };
+      cDrop.addEventListener('click', () => cIn.click());
+      cIn.addEventListener('change', e => loadCrdFile(e.target.files[0]));
+      cDrop.addEventListener('dragover', e => e.preventDefault());
+      cDrop.addEventListener('drop', e => { e.preventDefault(); loadCrdFile(e.dataTransfer.files[0]); });
+
+      // Inversion Controls & Presets
+      ['invLambda1', 'invLambda2', 'invBext', 'invBext2', 'invBextErr', 'invBabs', 'invBabs2', 'invBabsErr'].forEach(id => {
+        document.getElementById(id).addEventListener('input', computeInversion);
+      });
+      document.querySelectorAll('.inv-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.preset;
+          if (p === 'bc') {
+            document.getElementById('invBext').value = 120; document.getElementById('invBext2').value = 175;
+            document.getElementById('invBabs').value = 96; document.getElementById('invBabs2').value = 129;
+          } else if (p === 'aged') {
+            document.getElementById('invBext').value = 150; document.getElementById('invBext2').value = 245;
+            document.getElementById('invBabs').value = 52; document.getElementById('invBabs2').value = 102;
+          } else if (p === 'sulfate') {
+            document.getElementById('invBext').value = 180; document.getElementById('invBext2').value = 310;
+            document.getElementById('invBabs').value = 10; document.getElementById('invBabs2').value = 14;
+          } else {
+            document.getElementById('invBext').value = 140; document.getElementById('invBext2').value = 155;
+            document.getElementById('invBabs').value = 28; document.getElementById('invBabs2').value = 56;
+          }
+          computeInversion();
+          showToast('已应用双波长气溶胶光学预设');
+        });
+      });
+      document.getElementById('btnInvBarPng').addEventListener('click', () => exportCanvasPng('invBarCanvas', 'dual_wavelength_extinction.png'));
+      document.getElementById('btnInvMatrixPng').addEventListener('click', () => exportCanvasPng('invMatrixCanvas', 'aee_aae_matrix.png'));
+      document.getElementById('btnInvGaugePng').addEventListener('click', () => exportCanvasPng('invGaugeCanvas', 'dual_ssa_gauge.png'));
+
+      // Allan Deviation Controls
+      document.getElementById('allanSrcSim').addEventListener('click', () => {
+        syncToggleStyles('allanSrcSim', 'allanSrcUpload', 'pill');
+        document.getElementById('allanPanelSim').classList.remove('hidden');
+        document.getElementById('allanPanelUpload').classList.add('hidden');
+        genAllanSim(); computeAllan();
+      });
+      document.getElementById('allanSrcUpload').addEventListener('click', () => {
+        syncToggleStyles('allanSrcUpload', 'allanSrcSim', 'pill');
+        document.getElementById('allanPanelUpload').classList.remove('hidden');
+        document.getElementById('allanPanelSim').classList.add('hidden');
+      });
+      document.getElementById('allanScenario').addEventListener('change', e => {
+        state.allanScenario = e.target.value;
+        const sc = ALLAN_SCENARIOS[state.allanScenario];
+        state.allanTs = sc.ts; state.allanN = sc.n; state.allanLabel = sc.label;
+        state.allanWhite = sc.white; state.allanRw = sc.rw; state.allanDrift = sc.drift;
+        document.getElementById('allanTs').value = sc.ts;
+        document.getElementById('allanN').value = sc.n;
+        document.getElementById('allanLabel').value = sc.label;
+        document.getElementById('sliderAllanWhite').value = sc.white; document.getElementById('valAllanWhite').textContent = sc.white.toFixed(2);
+        document.getElementById('sliderAllanRw').value = sc.rw; document.getElementById('valAllanRw').textContent = sc.rw.toFixed(3);
+        document.getElementById('sliderAllanDrift').value = sc.drift; document.getElementById('valAllanDrift').textContent = sc.drift.toFixed(2);
+        genAllanSim(); computeAllan();
+      });
+      document.getElementById('allanTs').addEventListener('input', e => { state.allanTs = Math.max(0.05, +e.target.value || 1); genAllanSim(); computeAllan(); });
+      document.getElementById('allanN').addEventListener('change', e => { state.allanN = +e.target.value || 1800; genAllanSim(); computeAllan(); });
+      document.getElementById('allanLabel').addEventListener('input', e => { state.allanLabel = e.target.value; computeAllan(); });
+      document.getElementById('sliderAllanWhite').addEventListener('input', e => { state.allanWhite = +e.target.value; document.getElementById('valAllanWhite').textContent = state.allanWhite.toFixed(2); genAllanSim(); computeAllan(); });
+      document.getElementById('sliderAllanRw').addEventListener('input', e => { state.allanRw = +e.target.value; document.getElementById('valAllanRw').textContent = state.allanRw.toFixed(3); genAllanSim(); computeAllan(); });
+      document.getElementById('sliderAllanDrift').addEventListener('input', e => { state.allanDrift = +e.target.value; document.getElementById('valAllanDrift').textContent = state.allanDrift.toFixed(2); genAllanSim(); computeAllan(); });
+      document.getElementById('btnAllanRegen').addEventListener('click', () => { state.allanSeed = Math.floor(Math.random() * 99999); genAllanSim(); computeAllan(); });
+      document.getElementById('btnAllanDlSimCsv').addEventListener('click', () => {
+        let csv = `time_s,${state.allanLabel}\n`;
+        state.allanData.t.forEach((ti, i) => csv += `${ti.toFixed(2)},${state.allanData.y[i].toFixed(6)}\n`);
+        downloadText(`allan_ts_${state.allanScenario}.csv`, csv); showToast('已下载时间序列示例 CSV');
+      });
+      document.getElementById('allanMdl1').addEventListener('click', () => {
+        state.allanMdlMult = 1;
+        document.getElementById('allanMdl1').className = 'py-1.5 px-2 rounded-lg border text-xs font-semibold transition border-blue-700 bg-blue-50 text-blue-800';
+        document.getElementById('allanMdl3').className = 'py-1.5 px-2 rounded-lg border text-xs font-semibold transition border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
+        computeAllan();
+      });
+      document.getElementById('allanMdl3').addEventListener('click', () => {
+        state.allanMdlMult = 3;
+        document.getElementById('allanMdl3').className = 'py-1.5 px-2 rounded-lg border text-xs font-semibold transition border-blue-700 bg-blue-50 text-blue-800';
+        document.getElementById('allanMdl1').className = 'py-1.5 px-2 rounded-lg border text-xs font-semibold transition border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
+        computeAllan();
+      });
+      document.getElementById('btnAllanExportPng').addEventListener('click', () => exportCanvasPng('allanMainCanvas', 'allan_deviation.png'));
+      document.getElementById('btnAllanTsPng').addEventListener('click', () => exportCanvasPng('allanTsCanvas', 'allan_timeseries.png'));
+      document.getElementById('btnAllanExportCsv').addEventListener('click', () => {
+        if (!state.allanRes) return;
+        let csv = 'tau_s,OADEV_1sigma,MDL_3sigma,ErrorBar\n';
+        state.allanRes.taus.forEach((tv, i) => {
+          csv += `${tv.toFixed(3)},${state.allanRes.adevs[i].toExponential(6)},${(state.allanRes.adevs[i] * 3).toExponential(6)},${state.allanRes.errs[i].toExponential(6)}\n`;
+        });
+        downloadText('allan_deviation_result.csv', csv); showToast('已导出艾伦偏差计算结果 CSV');
+      });
+
+      const aDrop = document.getElementById('allanDropZone'), aIn = document.getElementById('allanFileInput');
+      const loadAllanFile = f => {
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = ev => {
+          const p = parseAllanCsv(ev.target.result);
+          if (!p) { showToast('解析失败：需包含至少 20 行有效数值'); return; }
+          state.allanTs = p.dt;
+          document.getElementById('allanTs').value = p.dt.toFixed(2);
+          state.allanData = { name: f.name, t: p.t, y: p.y };
+          const st = document.getElementById('allanUploadStatus'); st.textContent = `已加载: ${f.name} (${p.y.length} pts)`; st.classList.remove('hidden');
+          computeAllan(); showToast(`成功导入时间序列 ${f.name}`);
+        };
+        r.readAsText(f);
+      };
+      aDrop.addEventListener('click', () => aIn.click());
+      aIn.addEventListener('change', e => loadAllanFile(e.target.files[0]));
+      aDrop.addEventListener('dragover', e => e.preventDefault());
+      aDrop.addEventListener('drop', e => { e.preventDefault(); loadAllanFile(e.dataTransfer.files[0]); });
+
+      // Allan Log-Log Hover
+      const aCanvas = document.getElementById('allanMainCanvas');
+      aCanvas.addEventListener('mousemove', e => {
+        if (!state.allanRes) return;
+        const rect = aCanvas.getBoundingClientRect();
+        const frac = (e.clientX - rect.left - 64) / (rect.width - 88);
+        if (frac < 0 || frac > 1) { state.allanHoverIdx = -1; drawAllanCharts(); return; }
+        const logT = state.allanRes.taus.map(v => Math.log10(v));
+        const xMin = Math.floor(logT[0] * 4) / 4, xMax = Math.ceil(logT[logT.length - 1] * 4) / 4;
+        const target = xMin + frac * (xMax - xMin);
+        let best = 0, bestDist = Infinity;
+        logT.forEach((lv, i) => { const d = Math.abs(lv - target); if (d < bestDist) { bestDist = d; best = i; } });
+        state.allanHoverIdx = best;
+        drawAllanCharts();
+      });
+      aCanvas.addEventListener('mouseleave', () => { state.allanHoverIdx = -1; drawAllanCharts(); });
+
+      // Batch Controls
+      document.getElementById('batchModePas').addEventListener('click', () => {
+        state.batchMode = 'pas'; state.batchItems = [];
+        document.getElementById('batchModePas').className = 'px-3.5 py-1.5 rounded-lg bg-white text-blue-700 shadow-xs transition';
+        document.getElementById('batchModeCrd').className = 'px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+        syncBatchMetricOptions(); renderBatchAll();
+      });
+      document.getElementById('batchModeCrd').addEventListener('click', () => {
+        state.batchMode = 'crd'; state.batchItems = [];
+        document.getElementById('batchModeCrd').className = 'px-3.5 py-1.5 rounded-lg bg-white text-blue-700 shadow-xs transition';
+        document.getElementById('batchModePas').className = 'px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+        syncBatchMetricOptions(); renderBatchAll();
+      });
+      document.getElementById('btnBatchDemo').addEventListener('click', genBatchDemo);
+      document.getElementById('batchTrendMetric').addEventListener('change', e => { state.batchTrendMetric = e.target.value; drawBatchTrend(); });
+      document.getElementById('btnBatchClear').addEventListener('click', () => { state.batchItems = []; renderBatchAll(); showToast('批量列表已清空'); });
+      document.getElementById('btnBatchOverlayPng').addEventListener('click', () => exportCanvasPng('batchOverlayCanvas', 'batch_overlay.png'));
+      document.getElementById('btnBatchTrendPng').addEventListener('click', () => exportCanvasPng('batchTrendCanvas', 'batch_trend.png'));
+      document.getElementById('btnBatchExportCsv').addEventListener('click', () => {
+        if (state.batchItems.length === 0) { showToast('没有可导出的批量数据'); return; }
+        let csv = state.batchMode === 'pas' ? 'FileName,f0,FWHM,Q,SNR_dB,R2\n' : 'FileName,tau_us,b_ext_Mm-1,Bias_B,R2\n';
+        state.batchItems.forEach(it => {
+          const m = it.res.metrics;
+          csv += state.batchMode === 'pas'
+            ? `${it.name},${m.x0.toFixed(3)},${m.fwhm.toFixed(3)},${m.q.toFixed(2)},${m.snr.toFixed(2)},${m.r2.toFixed(5)}\n`
+            : `${it.name},${m.tau.toFixed(3)},${m.b_ext.toFixed(3)},${m.B.toFixed(4)},${m.r2.toFixed(5)}\n`;
+        });
+        downloadText(`batch_${state.batchMode}_summary.csv`, csv); showToast('批量汇总 CSV 已导出');
+      });
+
+      const bDrop = document.getElementById('batchDropZone'), bIn = document.getElementById('batchFileInput');
+      const handleBatchFiles = fl => {
+        const files = Array.from(fl || []); if (!files.length) return;
+        let done = 0;
+        files.forEach(f => {
+          const r = new FileReader();
+          r.onload = ev => {
+            const p = parseCsvTwoCol(ev.target.result);
+            if (p) {
+              const res = state.batchMode === 'pas'
+                ? runPasPipeline(p.x, p.yRaw, { baseline: 'modpoly2', filter: 'savgol', windowSize: 9, peakMode: 'single', model: 'lorentz' })
+                : runCrdPipeline(p.x, p.yRaw, { L: state.crdL, RL: state.crdRL, tau0: state.crdTau0, tStart: state.crdTstart });
+              if (res) state.batchItems.push({ name: f.name, x: p.x, yRaw: p.yRaw, res });
+            }
+            if (++done === files.length) { renderBatchAll(); showToast(`成功批处理 ${files.length} 个文件`); }
+          };
+          r.readAsText(f);
+        });
+      };
+      bDrop.addEventListener('click', () => bIn.click());
+      bIn.addEventListener('change', e => handleBatchFiles(e.target.files));
+      bDrop.addEventListener('dragover', e => e.preventDefault());
+      bDrop.addEventListener('drop', e => { e.preventDefault(); handleBatchFiles(e.dataTransfer.files); });
+
+      // Hover Crosshairs
+      const bindHover = (id, getLen, setIdx, redraw) => {
+        const c = document.getElementById(id);
+        c.addEventListener('mousemove', e => {
+          const rect = c.getBoundingClientRect(), frac = (e.clientX - rect.left - 58) / (rect.width - 78);
+          setIdx(frac >= 0 && frac <= 1 && getLen() > 0 ? Math.round(frac * (getLen() - 1)) : -1);
+          redraw();
+        });
+        c.addEventListener('mouseleave', () => { setIdx(-1); redraw(); });
+      };
+      bindHover('pasMainCanvas', () => state.pasData.x.length, i => state.pasHoverMain = i, drawPasCharts);
+      bindHover('crdMainCanvas', () => state.crdData.t.length, i => state.crdHoverMain = i, drawCrdCharts);
+
+      // ResizeObserver
+      const ro = new ResizeObserver(() => {
+        if (state.activeTab === 'cal') drawCalCharts();
+        else if (state.activeTab === 'pas') drawPasCharts();
+        else if (state.activeTab === 'crd') drawCrdCharts();
+        else if (state.activeTab === 'inv') computeInversion();
+        else if (state.activeTab === 'allan') drawAllanCharts();
+        else { drawBatchOverlay(); drawBatchTrend(); }
+      });
+      ['calMainWrap', 'pasMainWrap', 'crdMainWrap', 'invBarWrap', 'allanMainWrap', 'batchOverlayWrap'].forEach(id => {
+        const el = document.getElementById(id); if (el) ro.observe(el);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      syncBatchMetricOptions();
+      loadCalPreset('o3_532');
+      genPasSim(); computePas();
+      genCrdSim(); computeCrd();
+      computeInversion();
+      genAllanSim(); computeAllan();
+      renderBatchAll();
+    });
+  </script>
+</body>
+</html>
